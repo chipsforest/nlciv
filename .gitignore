@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Pipeline data: raw downloads and interim files are rebuilt by `uv run python -m pipeline ...`.
+# web/data/ (built JSON the browser loads) is deliberately NOT ignored.
+data/raw/
+data/interim/
+
+# macOS / zip junk
+__MACOSX/
+.DS_Store
+
+# Source archives
+usaciv*.zip
+nlciv*.zip
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+desktop.ini
