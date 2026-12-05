@@ -8,13 +8,13 @@ import { hasIcon } from "../icons.js";
 import { icon, glyph } from "./icon.js";
 import { DISTRICT_ICON } from "./infoPanel.js";
 
-export const METRO_MIN = 250000; // metros in growth / specialisation / per-person rankings
-export const BIG_METRO_MIN = 500000; // metros in the unemployment rankings
+export const METRO_MIN = 100000; // cities in growth / specialisation / per-person rankings
+export const BIG_METRO_MIN = 150000; // cities in the unemployment rankings
 const TOP = 8;
 const GDP_ROWS = 8; // industries shown before "Show all"
 // A related map lens for some reports (shown only when lenses.json has it). These are related measures, not the
 // report's own total, and the button says so.
-const LENS_FOR = { population: "density", gold: "income", food: "farmland", unemployment: "poverty" };
+const LENS_FOR = { population: "density", gold: "income", food: "farmland", production: "tech_occ", science: "degrees", unemployment: "unemployment" };
 // The advisor dashboard (ext/advisors) that explores each report further; `industry` preselects the Economy
 // advisor's specialisation ranking. Buttons show only when the advisors extension is installed.
 const ADVISOR_FOR = {

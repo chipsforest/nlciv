@@ -1,23 +1,28 @@
-"""The Dutch economic profile of a region, read from the cbs_regional interim.
+"""The Dutch economic profile of a region, read from cbs_regional and (when present) cbs_economy.
 
 Helper module (no build()): used by cities.py and states.py, the way the US version used yields.py.
 
-Everything here is a lookup of a real CBS StatLine figure (table 70072ned, "Regionale kerncijfers Nederland") or a
-simple ratio of two of them. What cannot be computed from the data on disk stays None (never 0):
+Everything here is a lookup of a real CBS StatLine figure or a simple ratio of two of them. What cannot be computed
+from the data on disk stays None (never 0):
 
-* The five yields. The US version builds Food, Production, Science and Culture from jobs by industry and Gold from
-  GDP. Those inputs come from `cbs_economy`, which is not loaded, so only Food has a real Dutch stand-in
-  (hectares of agricultural land, `AgrarischTerrein_227`). Production, Gold, Science and Culture are None.
-* employed, median_income, median_rent, unemployment, rent_burden, gdp, jobs: None (income, jobs and GDP tables
-  are not loaded; `Werkloosheid_128` is a count whose definition is not confirmed, and there is no labour-force base
-  to turn it into a rate).
-* home_value is the average WOZ value of homes (a municipal tax valuation, x 1 000 euro in the table), not a median
-  sale price.
+* Yields:
+  - When `cbs_economy` is loaded: Food (agriculture employee jobs, SBI A), Production (industry, mining, energy/water
+    and construction employee jobs, SBI B-F), Science (information & specialist business services, SBI J + M), and
+    Culture (culture, sport & recreation, SBI R) come from CBS 83582NED (employee jobs, counted where the work is done);
+    Gold comes from CBS 85925NED (Gross Value Added at basic prices in EUR, published for NL01, provinces and COROP
+    regions — municipalities are null).
+  - Without `cbs_economy`: Food falls back to hectares of agricultural land (`AgrarischTerrein_227` from 70072ned),
+    and the other yields stay None.
+* `employed` is total employee jobs (`T001081`, 83582NED) when `cbs_economy` is loaded (matching the denominator of
+  `jobs` shares and Location Quotients), else ILO employed residents (`WerkzameBeroepsbevolking_3`, 86271NED) if present.
+* `unemployment` is the ILO unemployment rate (86271NED `Werkloosheidspercentage_13` / 100).
+* `median_income` is median disposable household income in EUR (86380NED `MediaanBesteedbaarInkomen_6` * 1000).
+* `home_value` is the average WOZ value of homes (70072ned `GemiddeldeWOZWaardeVanWoningen_63` * 1000).
+* `median_rent` and `rent_burden` have no municipal CBS table in this dataset and stay None.
 
 Population growth is population(end) / population(end - GROWTH_SPAN) - 1 on the same borders: a figure of an earlier
 year is used only when the region's total area (`TotaleOppervlakte_217`) is unchanged to within AREA_TOLERANCE, so
-a municipal merger or border change (Amsterdam and Weesp, Purmerend and Beemster, Tilburg) gives None, never a
-guess. A growth beyond MAX_GROWTH is also None.
+a municipal merger or border change gives None, never a guess. A growth beyond MAX_GROWTH is also None.
 """
 
 from __future__ import annotations
@@ -34,7 +39,31 @@ AREA_TOLERANCE = 0.005  # a region's area may differ by 0.5% between years (roun
 
 YIELD_KEYS = ["food", "production", "gold", "science", "culture"]
 
-# Real: food. Everything else is declared here with the reason, so the UI and the Almanac say what is missing.
+# CBS SBI 2008 section codes (in 85925NED and 83582NED) -> app industry keys (matching web/js/icons.js i-*).
+SBI_TOTAL = "T001081"
+SBI_INDUSTRIES = [
+    ("agriculture", ("301000",), "Agriculture, forestry & fishing (SBI A)"),
+    ("mining", ("305700",), "Mining & quarrying (SBI B)"),
+    ("manufacturing", ("307500",), "Manufacturing (SBI C)"),
+    ("utilities", ("346600", "348000"), "Energy, water & waste utilities (SBI D–E)"),
+    ("construction", ("350000",), "Construction (SBI F)"),
+    ("retail", ("354200",), "Wholesale & retail trade (SBI G)"),
+    ("transportation", ("383100",), "Transport & warehousing (SBI H)"),
+    ("accommodation", ("389100",), "Accommodation & food services (SBI I)"),
+    ("information", ("391600",), "Information & communication (SBI J)"),
+    ("finance", ("396300",), "Financial services (SBI K)"),
+    ("real_estate", ("402000",), "Real estate (SBI L)"),
+    ("professional", ("403300",), "Specialist business services (SBI M)"),
+    ("admin", ("410200",), "Renting & business support (SBI N)"),
+    ("public_admin", ("417400",), "Public administration (SBI O)"),
+    ("education", ("419000",), "Education (SBI P)"),
+    ("health", ("422400",), "Health & social care (SBI Q)"),
+    ("arts", ("428100",), "Culture, sport & recreation (SBI R)"),
+    ("other", ("435500", "440000", "440900"), "Other services & households (SBI S–U)"),
+]
+INDUSTRY_LABELS = {k: label for k, _, label in SBI_INDUSTRIES}
+
+# Fallback yields when cbs_economy is not loaded.
 YIELDS = [
     {
         "key": "food",
@@ -91,10 +120,75 @@ YIELDS = [
     },
 ]
 
+ECON_YIELDS = [
+    {
+        "key": "food",
+        "icon": "y-food",
+        "emoji": "🌾",
+        "label": "Food",
+        "color": "#7fbf3f",
+        "unit": "workers",
+        "industries": ["agriculture"],
+        "description": "Employee jobs in agriculture, forestry & fishing (CBS 83582NED, SBI 2008 A), counted where the "
+        "work is done (excludes self-employed farmers). Blank where CBS suppresses the municipal sector.",
+    },
+    {
+        "key": "production",
+        "icon": "y-production",
+        "emoji": "⚙️",
+        "label": "Production",
+        "color": "#d9823b",
+        "unit": "workers",
+        "industries": ["manufacturing", "construction", "mining", "utilities"],
+        "description": "Employee jobs in manufacturing, mining, energy/water utilities and construction (CBS 83582NED, "
+        "SBI 2008 B–F), counted where the work is done. Blank where CBS suppresses a component.",
+    },
+    {
+        "key": "gold",
+        "icon": "y-gold",
+        "emoji": "💰",
+        "label": "Gold",
+        "color": "#f2c94c",
+        "unit": "usd",  # the key of a currency amount in the app; the amounts are euros
+        "industries": [],
+        "description": "Gross value added at basic prices per year in current euros (CBS regional accounts 85925NED, "
+        "a component of GDP), counted where the work is done. Published for the nation, provinces and COROP regions; "
+        "municipalities are null.",
+    },
+    {
+        "key": "science",
+        "icon": "y-science",
+        "emoji": "🔬",
+        "label": "Science",
+        "color": "#4fa3e0",
+        "unit": "workers",
+        "industries": ["information", "professional"],
+        "description": "Employee jobs in information & communication and specialist business services (research, "
+        "engineering, consultancy, IT; CBS 83582NED, SBI 2008 J + M), counted where the work is done.",
+    },
+    {
+        "key": "culture",
+        "icon": "y-culture",
+        "emoji": "🎭",
+        "label": "Culture",
+        "color": "#b07ce0",
+        "unit": "workers",
+        "industries": ["arts"],
+        "description": "Employee jobs in culture, sport & recreation (CBS 83582NED, SBI 2008 R), counted where the "
+        "work is done.",
+    },
+]
+
 YIELD_CAVEAT = (
     "Only Food is filled (agricultural land in hectares, CBS 70072ned). Production, Gold, Science and Culture are "
     "null because the CBS regional accounts and jobs-by-industry tables (source cbs_economy) are not loaded; "
     "median income, rent, employment, unemployment and GDP are null for the same reason."
+)
+
+ECON_CAVEAT = (
+    "Yields count employee jobs (CBS 83582NED, excluding the self-employed) where the work is done; Gold is Gross "
+    "Value Added at basic prices (CBS 85925NED, published for provinces and COROP regions, so cities/municipalities "
+    "have null GDP). Median rent and rent burden have no municipal CBS table and remain null."
 )
 
 
@@ -103,11 +197,62 @@ def num(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
 
 
-class Regional:
-    """Lookups into the cbs_regional interim: `Regional(load_interim("cbs_regional"))`."""
+def _recover_sbi(raw: dict) -> dict[str, float]:
+    """Copy SBI section values and fill exact single-missing identities from CBS sub-aggregates."""
+    out = dict(raw)
+    # B-E (300002) = B (305700) + C (307500) + D (346600) + E (348000)
+    be = ("305700", "307500", "346600", "348000")
+    if out.get("300002") is not None:
+        miss = [k for k in be if out.get(k) is None]
+        if len(miss) == 1:
+            out[miss[0]] = max(0, out["300002"] - sum(out[k] for k in be if k != miss[0]))
+    # O-Q (300012) = O (417400) + P (419000) + Q (422400)
+    oq = ("417400", "419000", "422400")
+    if out.get("300012") is not None:
+        miss = [k for k in oq if out.get(k) is None]
+        if len(miss) == 1:
+            out[miss[0]] = max(0, out["300012"] - sum(out[k] for k in oq if k != miss[0]))
+    return out
 
-    def __init__(self, interim: dict, span: int = GROWTH_SPAN):
+
+def _map_industries(raw: dict | None, *, is_gdp: bool = False) -> dict[str, int | float | None]:
+    """Map raw CBS SBI codes -> {app_industry_key: value} (omitting suppressed/missing keys)."""
+    if not raw:
+        return {}
+    rec = _recover_sbi(raw)
+    out: dict[str, int | float | None] = {}
+    for key, codes, _ in SBI_INDUSTRIES:
+        if key == "utilities":
+            # D + E can be recovered together from B-E - B - C even if both D and E are suppressed individually.
+            if rec.get("346600") is not None and rec.get("348000") is not None:
+                val = rec["346600"] + rec["348000"]
+            elif rec.get("300002") is not None and rec.get("305700") is not None and rec.get("307500") is not None:
+                val = max(0, rec["300002"] - rec["305700"] - rec["307500"])
+            else:
+                val = None
+        elif key == "other":
+            vals = [rec.get(c) for c in codes if rec.get(c) is not None]
+            val = sum(vals) if rec.get("435500") is not None else None
+        else:
+            val = rec.get(codes[0])
+        if val is not None:
+            out[key] = round(val) if is_gdp else int(round(val))
+    return out
+
+
+class Regional:
+    """Lookups into the cbs_regional interim (and optional cbs_economy interim)."""
+
+    def __init__(self, interim: dict, span: int = GROWTH_SPAN, econ: dict | None = None):
         self.regio = interim["regio"]
+        self.income = interim.get("income") or {}
+        self.labour = interim.get("labour") or {}
+        self.edu = interim.get("edu") or {}
+        self.occ = interim.get("occ") or {}
+        self.occ_total_key = interim.get("occ_total_key") or "T001014"
+        self.kwb_prev = interim.get("kwb_prev") or {}
+        self.years = interim.get("years") or {}
+        self.econ = econ
         self.end = int(interim["year"])
         years = {int(y) for y in interim.get("pop_years") or []}
         self.base = self.end - span if self.end - span in years else None
@@ -168,24 +313,112 @@ class Regional:
     def land_km2(self, code: str):
         return self.value(code, self.end, "Land_218")
 
+    def median_income(self, code: str) -> int | None:
+        """Median disposable household income in euros (86380NED gives thousands of euros)."""
+        v = num((self.income.get(code) or {}).get("MediaanBesteedbaarInkomen_6"))
+        return int(round(v * 1000)) if v is not None and v > 0 else None
+
+    def unemployment(self, code: str) -> float | None:
+        """ILO unemployment rate as a 0..1 fraction (86271NED gives percent)."""
+        v = num((self.labour.get(code) or {}).get("Werkloosheidspercentage_13"))
+        return round(v / 100, 4) if v is not None and 0 <= v <= 100 else None
+
+    def employed_residents(self, code: str) -> int | None:
+        """ILO employed residents 15–75 (86271NED gives thousands)."""
+        v = num((self.labour.get(code) or {}).get("WerkzameBeroepsbevolking_3"))
+        return int(round(v * 1000)) if v is not None and v >= 0 else None
+
+    def poverty(self, code: str) -> float | None:
+        """Share of persons in poverty (CBS KWB 85984NED PersonenInArmoede_81, % -> 0..1)."""
+        v = num((self.kwb_prev.get(code) or {}).get("PersonenInArmoede_81"))
+        return round(v / 100, 4) if v is not None and 0 <= v <= 100 else None
+
+    def edu_high(self, code: str) -> float | None:
+        """Share of residents 15–75 with HBO or WO degree (CBS 85525NED k_3HboWo_4, % -> 0..1)."""
+        v = num((self.edu.get(code) or {}).get("k_3HboWo_4"))
+        return round(v / 100, 4) if v is not None and 0 <= v <= 100 else None
+
+    def tech_occ(self, code: str) -> float | None:
+        """Share of employed labour force in Technical & ICT occupations (CBS 86277NED A053019 / T001014)."""
+        rec = self.occ.get(code) or {}
+        tot = num(rec.get(self.occ_total_key))
+        tech = num(rec.get("A053019"))
+        if tot and tot > 0 and tech is not None and 0 <= tech <= tot:
+            return round(tech / tot, 4)
+        return None
+
     def economy(self, code: str) -> dict:
         """The economic shape shared by a city, a state and nation.json "nation" (see DATA_CONTRACTS.md)."""
-        farm, _ = self.farmland(code)
         g, _ = self.growth(code)
+        median_inc = self.median_income(code)
+        unemp = self.unemployment(code)
+
+        if self.econ is None:
+            farm, _ = self.farmland(code)
+            return {
+                "population": self.population(code),
+                "yields": {"food": farm, "production": None, "gold": None, "science": None, "culture": None},
+                "jobs": {},
+                "employed": self.employed_residents(code),
+                "median_income": median_inc,
+                "median_rent": None,
+                "home_value": self.home_value(code),
+                "unemployment": unemp,
+                "rent_burden": None,
+                "gdp": None,
+                "gdp_year": None,
+                "gdp_by_industry": None,
+                "gdp_undisclosed": None,
+                "gdp_estimated": None,
+                "growth": g,
+                "growth_years": [self.base, self.end] if self.base is not None else None,
+            }
+
+        raw_jobs = (self.econ.get("jobs") or {}).get(code) or {}
+        jobs = _map_industries(raw_jobs, is_gdp=False)
+        emp_tot = num(raw_jobs.get(SBI_TOTAL))
+        employed = int(round(emp_tot)) if emp_tot is not None else self.employed_residents(code)
+
+        raw_gdp = (self.econ.get("gdp") or {}).get(code)
+        if raw_gdp and num(raw_gdp.get(SBI_TOTAL)) is not None:
+            gdp = round(float(raw_gdp[SBI_TOTAL]))
+            gdp_year = self.econ.get("gdp_year")
+            gdp_ind = _map_industries(raw_gdp, is_gdp=True)
+            missing_ind = len(gdp_ind) < len(SBI_INDUSTRIES)
+            gdp_und = max(0, round(gdp - sum(gdp_ind.values()))) if missing_ind else None
+        else:
+            gdp, gdp_year, gdp_ind, gdp_und = None, None, None, None
+
+        bf = num(raw_jobs.get("300003"))
+        if bf is not None:
+            prod = int(round(bf))
+        elif all(k in jobs for k in ("manufacturing", "construction", "mining", "utilities")):
+            prod = sum(jobs[k] for k in ("manufacturing", "construction", "mining", "utilities"))
+        else:
+            prod = None
+
+        sci = (jobs["information"] + jobs["professional"]) if "information" in jobs and "professional" in jobs else None
+        yields = {
+            "food": jobs.get("agriculture"),
+            "production": prod,
+            "gold": gdp,
+            "science": sci,
+            "culture": jobs.get("arts"),
+        }
         return {
             "population": self.population(code),
-            "yields": {"food": farm, "production": None, "gold": None, "science": None, "culture": None},
-            "jobs": {},
-            "employed": None,
-            "median_income": None,
+            "yields": yields,
+            "jobs": jobs,
+            "employed": employed,
+            "median_income": median_inc,
             "median_rent": None,
             "home_value": self.home_value(code),
-            "unemployment": None,
+            "unemployment": unemp,
             "rent_burden": None,
-            "gdp": None,
-            "gdp_year": None,
-            "gdp_by_industry": None,
-            "gdp_undisclosed": None,
+            "gdp": gdp,
+            "gdp_year": gdp_year,
+            "gdp_by_industry": gdp_ind,
+            "gdp_undisclosed": gdp_und,
             "gdp_estimated": None,
             "growth": g,
             "growth_years": [self.base, self.end] if self.base is not None else None,

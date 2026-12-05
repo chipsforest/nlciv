@@ -1,12 +1,10 @@
-// Prosperity & Housing advisor: WOZ home values, owner-occupied and rented homes (CBS municipal key figures).
-// Household income, rents and unemployment are not in the built data, so there is no affordability ratio or poverty chart;
-// a closing "Not shown yet" block says so and names the source.
+// Prosperity & Housing advisor: median income, WOZ home values, affordability, low-income share, unemployment, housing tenure.
 import { esc, fin, colorScale, robustDomain, RAMPS } from "../core/util.js";
 import { money, pct, int, count3, fmtShort } from "../core/fmt.js";
 import { barList, histogram, stackedBars, rampLegend, swatchLegend } from "../core/charts.js";
 import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
-import { section, tiles, segmented, mapPicker, emptyState, sourcesHtml, topBy, frameBtn } from "../core/view.js";
+import { section, tiles, segmented, mapPicker, sourcesHtml, topBy, frameBtn } from "../core/view.js";
 import { rowsHighlight } from "../core/data.js";
 
 export function mount(ctx) {
@@ -15,35 +13,42 @@ export function mount(ctx) {
   const { states, metros, counties } = data.levels;
 
   if (!counties) {
-    emptyState(el, data, {
-      lead: "counties.json is not built, so the housing figures are missing and nothing is drawn here.",
-      shows: ["WOZ home values by municipality, city and province", "Owner-occupied, rented and housing-corporation homes"],
-      needs: [{ id: "cbs_regional", note: "Municipal key figures (WOZ value, housing stock by tenure)." }],
-    });
+    el.innerHTML = `<p class="adv-empty pad">counties.json is not built, so prosperity and housing figures are missing.</p>`;
     return {};
   }
 
-  // Population-weighted mean of a municipal share: homes are not in the data, so residents stand in for them (approximate).
+  // Population-weighted mean of a municipal share.
   const wavg = (k) => {
     let a = 0, w = 0;
     for (const r of counties.rows) if (fin(r.v[k]) && fin(r.v.population)) { a += r.v[k] * r.v.population; w += r.v.population; }
     return w ? a / w : null;
   };
+  const afford = fin(n.home_value) && fin(n.median_income) && n.median_income ? `${(n.home_value / n.median_income).toFixed(1)}×` : "–";
 
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Home value", value: money(n.home_value), sub: "average WOZ value" },
-    { label: "Owner-occupied ≈", value: pct(wavg("homeownership")), sub: "of homes, weighted by residents" },
-    { label: "Rented ≈", value: pct(wavg("rental")), sub: "of homes, incl. housing corporations" },
+    { label: "Median income", value: money(n.median_income), sub: "standardised household (CBS)" },
+    { label: "Home value", value: money(n.home_value), sub: `average WOZ (${afford} income)` },
+    { label: "Unemployment", value: pct(n.unemployment), sub: "of labour force 15–74" },
+    { label: "Low income ≈", value: pct(wavg("poverty")), sub: "households below threshold" },
+    { label: "Owner-occupied ≈", value: pct(wavg("homeownership")), sub: "vs " + pct(wavg("rental")) + " rented" },
   ]));
 
-  // --- the map: home value by default --------------------------------------------------------------------------
+  // --- the map: home value / income / poverty / unemployment / tenure ------------------------------------------
   const mapRow = document.createElement("div");
   mapRow.className = "adv-sec adv-mapsec";
   el.appendChild(mapRow);
   const lensOpt = (value, label, id) => ({ value, label, lens: () => id });
   const picker = mapPicker(ctx, mapRow, {
-    value: "home",
-    options: [lensOpt("home", "Home value", "home"), lensOpt("homeownership", "Owner-occupied", "homeownership"), lensOpt("rental", "Rented", "rental"), { value: "terrain", label: "Terrain", lens: () => null }],
+    value: "income",
+    options: [
+      lensOpt("income", "Median income", "income"),
+      lensOpt("home", "Home value", "home"),
+      lensOpt("poverty", "Low income", "poverty"),
+      lensOpt("unemployment", "Unemployment", "unemployment"),
+      lensOpt("homeownership", "Owner-occupied", "homeownership"),
+      lensOpt("rental", "Rented", "rental"),
+      { value: "terrain", label: "Terrain", lens: () => null },
+    ],
   });
 
   // --- what a home is worth -------------------------------------------------------------------------------------
@@ -130,33 +135,26 @@ export function mount(ctx) {
   tBody.insertAdjacentHTML("beforeend", swatchLegend(parts.map((p) => ({ label: p.label, color: p.color }))));
 
   // --- table ----------------------------------------------------------------------------------------------------
-  const mBody = section(el, { title: "Municipalities", note: "Every municipality. Click a column to sort; hover a row to find it on the map." });
+  const mBody = section(el, { title: "Municipalities", note: "Income, WOZ value, low-income households, unemployment and homeownership by municipality." });
   const table = createTable(mBody, {
-    caption: "Housing by municipality", rank: true, maxHeight: 280, rows: counties.rows, search: "Search municipalities",
+    caption: "Prosperity and housing by municipality", rank: true, maxHeight: 280, rows: counties.rows, search: "Search municipalities",
     columns: [
       { key: "name", label: "Municipality", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
-      { key: "population", label: "People", value: (r) => r.v.population, text: (r) => count3(r.v.population) },
+      { key: "inc", label: "Income", value: (r) => r.v.median_income, text: (r) => money(r.v.median_income) },
       { key: "home", label: "Home value", value: (r) => r.v.home_value, text: (r) => money(r.v.home_value), bar: { max: hDom[1], color: "rgba(224,181,76,.35)" } },
+      { key: "pov", label: "Low inc.", value: (r) => r.v.poverty, text: (r) => pct(r.v.poverty, 1) },
+      { key: "unemp", label: "Unemp.", value: (r) => r.v.unemployment, text: (r) => pct(r.v.unemployment, 1) },
       { key: "own", label: "Owned", value: (r) => r.v.homeownership, text: (r) => pct(r.v.homeownership, 0) },
-      { key: "rent", label: "Rented", value: (r) => r.v.rental, text: (r) => pct(r.v.rental, 0) },
     ],
-    sort: { key: "home", dir: "desc" },
+    sort: { key: "inc", dir: "desc" },
     onHover: (r) => { link.hover(r ? rowsHighlight(counties, [r]) : null); scatter.setHot(r ? r.key : null); },
     onClick: (r) => counties.focus(r),
   });
   ctx.cleanup(() => table.destroy());
 
-  // --- what is missing ------------------------------------------------------------------------------------------
-  emptyState(el, data, {
-    title: "Not shown yet",
-    lead: "Household income, rents and unemployment are not in the built data, so this advisor has no affordability ratio (home value against income), rent or unemployment chart.",
-    needs: [{ id: "cbs_regional", note: "Household income (table 86380NED) is named in this source but has not been fetched." }],
-  });
-
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["cbs_regional"], [
-    `Municipality figures are ${esc(data.countyVintage)}; each column names the CBS year of its figure (WOZ values 2026, housing 2025).`,
-    "WOZ is the value a municipality puts on a home for tax purposes. It is an average per municipality, not a sale price and not a median.",
-    "Owner-occupied and rented are shares of homes. Province and national values marked ≈ are means of municipal shares weighted by residents.",
+    `Municipality figures are ${esc(data.countyVintage)}: median standardised disposable household income (CBS 86380NED, 2025; suppressed for Schiermonnikoog, Vlieland and Rozendaal), WOZ home value (2026), low-income households (KWB 2024), unemployment (CBS 85224NED, 2025) and housing tenure (2025).`,
+    "WOZ is an average tax valuation per municipality, not a sale price and not a median.",
     ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest municipalities are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
   ]));
 

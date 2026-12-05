@@ -8,28 +8,27 @@ import { createScatter } from "../core/scatter.js";
 import { section, segmented, selectBox, sourcesHtml, frameBtn } from "../core/view.js";
 import { rowsHighlight, extendData } from "../core/data.js";
 
-// Only columns the Dutch data fills: income, GDP, unemployment and education are null until their CBS tables are loaded.
 const DEFAULT_COLS = {
-  states: ["population", "growth", "density", "home_value", "age_old"],
-  metros: ["states", "population", "growth", "density", "home_value"],
-  counties: ["state", "population", "density", "growth", "home_value"],
+  states: ["population", "growth", "gdp_pc", "median_income", "home_value"],
+  metros: ["states", "population", "growth", "median_income", "home_value"],
+  counties: ["state", "population", "median_income", "degrees", "home_value"],
 };
 const DEFAULT_XY = {
-  states: { x: "density", y: "growth", s: "population", c: "home_value" },
-  metros: { x: "density", y: "growth", s: "population", c: "home_value" },
-  counties: { x: "home_value", y: "growth", s: "population", c: "density" },
+  states: { x: "gdp_pc", y: "median_income", s: "population", c: "growth" },
+  metros: { x: "median_income", y: "home_value", s: "population", c: "growth" },
+  counties: { x: "degrees", y: "median_income", s: "population", c: "home_value" },
 };
 // Table headers: short enough for a ~60 px column (they wrap to two lines; &shy; marks where a long word may break).
 const SHORT = {
   population: "People", gdp_pc: "GDP per person", median_income: "Income", unemployment: "Unemploy&shy;ment",
+  poverty: "Low income", degrees: "HBO / WO", tech_occ: "Tech & ICT",
   affordability: "Home ÷ income", homeownership: "Owner-occupied", land_km2: "Land area", energy_mw: "Mapped power",
-  // Dutch municipal columns (counties.json)
   growth: "Change", age_old: "Aged 65+", age_young: "Under 15", origin_out: "Origin outside Europe", origin_eu: "Origin other Europe",
   origin_nl: "Origin NL", home_value: "Home value", rental: "Rented", corporation: "Corporation homes", agri: "Agri&shy;cultural land",
   crop: "Farmland & grass", shrub: "Sand & dunes", developed: "Built-up",
-  // columns of Dutch sources that are not loaded yet (religion, wellbeing, hazards) and of the dormant industry-district adapter
-  faith_tradition: "Largest tradition", amenities: "Amen&shy;ities", mhlth: "Mental distress", loneliness: "Lone&shy;liness", disasters: "Hazards",
+  faith: "Faith %", faith_tradition: "Denom&shy;ination", amenities: "Good health", mhlth: "Mental distress", disasters: "Quakes",
   city_type: "City type", n_districts: "Districts (n)", top_industry: "Top industry", top_lq: "Top LQ",
+  qcew_jobs: "Jobs",
 };
 const OPS = { num: [">", "≥", "<", "≤", "="], text: ["=", "contains", "≠"] };
 
@@ -41,8 +40,7 @@ const save = (s) => { try { localStorage.setItem(STORE, JSON.stringify(s)); } ca
 
 export async function mount(ctx) {
   const { app, data, el, link } = ctx;
-  // Columns from the optional files (industry districts, citizen mixes): loaded on demand, only when the Explorer opens,
-  // and added to the levels once. Neither file is built for the Netherlands yet, so they add nothing today.
+  // Columns from optional files (industry districts, citizen mixes): loaded on demand when the Explorer opens.
   await extendData(data, ["districts", "citizens"]);
   const avail = ["states", "metros", "counties"].filter((k) => data.levels[k]);
   const saved = load() || {};
@@ -372,7 +370,7 @@ export async function mount(ctx) {
     srcEl.innerHTML = sourcesHtml(data, [...srcIds, "cbs_regional"], [
       "Columns marked ≈ are population-weighted means of municipal values: a fair guide, not the area's own figure.",
       `Province and city data are ${esc(data.vintage)}; municipality data are ${esc(data.countyVintage)}. Each column's description names the CBS year of its figure: they differ (housing 2025, agricultural land 2022).`,
-      "A blank cell means CBS has no figure on today's borders (for example after a municipal merger), never zero. Income, jobs, GDP, education and unemployment are not loaded yet, so they have no column.",
+      "A blank cell means CBS/RIVM has no figure on today's borders (for example after a municipal merger or confidentiality suppression), never zero.",
       ...(st.level === "counties" && data.countiesOffMap ? [`${int(data.countiesOffMap)} small municipalities are smaller than one hex: they are in the table and chart but cannot be outlined on the map.`] : []),
     ]);
   }

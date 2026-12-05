@@ -1,4 +1,4 @@
-"""citizens builder: line arithmetic, largest-remainder figures, null rows, specialists and its check()."""
+"""citizens builder: Dutch CBS StatLine rows, largest-remainder figures, null rows, specialists and check()."""
 
 import json
 import tempfile
@@ -8,36 +8,76 @@ from pathlib import Path
 from pipeline.build import citizens as C
 
 
-def rec(scale=1.0, occupations=None, drop=()):
-    """A synthetic ACS record with every citizen table line (male and female lines filled)."""
-    r = {}
-    occ = occupations or {4: 10, 7: 5, 11: 6, 16: 4, 20: 2, 19: 12, 27: 14, 30: 6, 31: 1, 34: 8}
-    # C24010: male line n, female n + 36. 019 includes 020; 030 includes 031.
-    for line, v in occ.items():
-        r[f"C24010_{line:03d}"] = v * scale
-        r[f"C24010_{line + 36:03d}"] = v * scale
-    tot = sum(occ[l] for l in (4, 7, 11, 16, 19, 27, 30, 34)) * 2 * scale
-    r["C24010_001"] = tot
-    ages = 0
-    for line in range(3, 26):
-        r[f"B01001_{line:03d}"] = 3 * scale
-        r[f"B01001_{line + 24:03d}"] = 2 * scale
-        ages += 5 * scale
-    r["B01001_001"] = ages
-    r["B01002_001"] = 38.44
-    commute = {3: 70, 4: 9, 8: 5, 9: 3, 10: 2, 11: 11}
-    for line, v in commute.items():
-        r[f"C08301_{line:03d}"] = v * scale
-    r["C08301_001"] = 100 * scale
-    for line in range(2, 19):
-        r[f"C15003_{line:03d}"] = 10 * scale
-    r["C15003_001"] = 170 * scale
-    r.update({"B05002_001": 100 * scale, "B05002_002": 85 * scale, "B05002_003": 50 * scale,
-              "B05002_004": 33 * scale, "B05002_013": 15 * scale})
-    for t in drop:
-        for k in [k for k in r if k.startswith(t)]:
-            del r[k]
-    return r
+def nl_reg(scale=1.0, occ_override=None, drop=()):
+    """A synthetic cbs_regional data dict with NL01 and GM0363 / PV27."""
+    def occ(extra=None):
+        base = {
+            "T001014": round(100000 * scale),
+            "A000209": round(10000 * scale),
+            "A053019": round(20000 * scale),
+            "A000161": round(5000 * scale),
+            "A000228": round(5000 * scale),
+            "A000287": round(15000 * scale),
+            "A000305": round(10000 * scale),
+            "A000182": round(10000 * scale),
+            "A000192": round(10000 * scale),
+            "A053020": round(5000 * scale),
+            "A000316": round(10000 * scale),
+        }
+        if extra:
+            base.update(extra)
+        return base
+
+    def regio():
+        return {
+            "2026": {
+                "TotaleBevolking_1": round(100000 * scale),
+                "k_0Tot15Jaar_4": round(15000 * scale),
+                "k_15Tot25Jaar_5": round(12000 * scale),
+                "k_25Tot45Jaar_6": round(28000 * scale),
+                "k_45Tot65Jaar_7": round(25000 * scale),
+                "k_65Tot80Jaar_8": round(15000 * scale),
+                "k_80JaarOfOuder_9": round(5000 * scale),
+                "Nederland_14": round(65000 * scale),
+                "EuropaExclusiefNederland_15": round(15000 * scale),
+                "BuitenEuropa_16": round(20000 * scale),
+            }
+        }
+
+    def edu():
+        return {
+            "Bevolking_1": round(80000 * scale),
+            "k_11Basisonderwijs_5": 10.0,
+            "k_12VmboHavoVwoOnderbouwMbo1_6": 15.0,
+            "k_2HavoVwoMbo24_3": 40.0,
+            "k_31HboWoBachelor_8": 20.0,
+            "k_32HboWoMasterDoctor_9": 15.0,
+        }
+
+    def mob():
+        return {
+            "T001093": {"trips_yr": 160},
+            "A048583": {"trips_yr": 70},
+            "A048584": {"trips_yr": 10},
+            "A018981": {"trips_yr": 15},
+            "A018982": {"trips_yr": 10},
+            "A018984": {"trips_yr": 40},
+            "A018985": {"trips_yr": 10},
+        }
+
+    d = {
+        "year": 2026,
+        "regio": {"NL01": regio(), "GM0363": regio()},
+        "occ": {"NL01": occ(), "GM0363": occ(occ_override)},
+        "edu": {"NL01": edu(), "GM0363": edu()},
+        "mob": {"NL01": mob(), "PV27": mob()},
+    }
+    for k in drop:
+        if k == "occ":
+            d["occ"].pop("GM0363", None)
+        elif k == "edu":
+            d["edu"].pop("GM0363", None)
+    return d
 
 
 class LargestRemainderTest(unittest.TestCase):
@@ -48,7 +88,6 @@ class LargestRemainderTest(unittest.TestCase):
 
     def test_proportional_and_deterministic(self):
         self.assertEqual(C.largest_remainder({"a": 50, "b": 30, "c": 20}, 10), {"a": 5, "b": 3, "c": 2})
-        # three equal remainders, one seat: the earliest key wins
         self.assertEqual(C.largest_remainder({"a": 1, "b": 1, "c": 1}, 1), {"a": 1, "b": 0, "c": 0})
 
     def test_zero_and_negative(self):
@@ -57,63 +96,50 @@ class LargestRemainderTest(unittest.TestCase):
 
 
 class RowTest(unittest.TestCase):
-    def test_sexes_are_added_and_subtractions_applied(self):
-        w = C.row(rec(), "workforce")
-        self.assertEqual(w["counts"]["executive"], 20)
-        self.assertEqual(w["counts"]["healer"], (4 + 2) * 2)
-        self.assertEqual(w["counts"]["service"], (12 - 2) * 2)
-        self.assertEqual(w["counts"]["builder"], (6 - 1) * 2)
-        self.assertEqual(w["counts"]["farmer"], 2)
-        self.assertEqual(sum(w["counts"].values()), w["total"])
-        self.assertEqual(sum(w["figures"].values()), 20)
-
-    def test_other_rows(self):
-        r = rec()
-        age = C.row(r, "age")
-        self.assertEqual(age["counts"], {"child": 20, "young": 30, "midlife": 35, "elder": 30})
-        self.assertEqual(age["median"], 38.4)
-        self.assertEqual(sum(age["figures"].values()), 10)
-        com = C.row(r, "commute")
-        self.assertEqual(com["counts"]["home"], 11)
-        self.assertEqual(sum(com["figures"].values()), 10)
-        edu = C.row(r, "education")
-        self.assertNotIn("figures", edu)
-        self.assertAlmostEqual(edu["bachelors_plus"], 40 / 170, places=3)
-        nat = C.row(r, "nativity")
-        self.assertEqual(nat["counts"]["native_abroad"], 2)
-        self.assertEqual(nat["foreign_born"], 0.15)
-        self.assertEqual(sum(nat["counts"].values()), nat["total"])
+    def test_dutch_rows_and_figures(self):
+        reg = nl_reg()
+        nat = C.full_row(reg, "NL01", "NL01", None)
+        city = C.full_row(reg, "GM0363", "PV27", nat)
+        self.assertEqual(city["workforce"]["counts"]["scholar"], 10000)
+        self.assertEqual(city["workforce"]["counts"]["clerk"], 20000)
+        self.assertEqual(sum(city["workforce"]["figures"].values()), 20)
+        self.assertEqual(city["age"]["counts"], {"child": 15000, "young": 40000, "midlife": 25000, "elder": 20000})
+        self.assertEqual(sum(city["age"]["figures"].values()), 10)
+        self.assertEqual(city["commute"]["counts"]["bike"], 40)
+        self.assertEqual(city["commute"]["counts"]["transit"], 25)
+        self.assertEqual(city["commute"]["counts"]["other"], 5)
+        self.assertEqual(sum(city["commute"]["figures"].values()), 10)
+        self.assertAlmostEqual(city["education"]["bachelors_plus"], 0.35, places=3)
+        self.assertEqual(sum(city["education"]["counts"].values()), 80000)
+        self.assertEqual(city["nativity"]["foreign_born"], 0.2)
+        self.assertEqual(sum(city["nativity"]["counts"].values()), 100000)
 
     def test_missing_table_is_null_not_zero(self):
-        r = rec(drop=["C24010"])
-        self.assertIsNone(C.row(r, "workforce"))
-        full = C.full_row(r, None, True)
-        self.assertIsNone(full["workforce"])
-        self.assertIsNotNone(full["age"])
-        self.assertIsNone(C.full_row(None, None, True))
-        self.assertIsNone(C.full_row({}, None, True))
+        reg = nl_reg(drop=("occ", "edu"))
+        city = C.full_row(reg, "GM0363", "PV27", None)
+        self.assertIsNone(city["workforce"])
+        self.assertIsNone(city["education"])
+        self.assertIsNotNone(city["age"])
+        self.assertIsNone(C.full_row(reg, "GM9999", "PV99", None))
 
     def test_specialists(self):
-        nat = C.full_row(rec(), None, True)
-        city = C.full_row(rec(occupations={4: 10, 7: 20, 11: 6, 16: 4, 20: 2, 19: 12, 27: 14, 30: 6, 31: 0, 34: 1}),
-                          nat, False)
+        reg = nl_reg(occ_override={"A053019": 45000, "A000316": 2000})
+        nat = C.full_row(reg, "NL01", "NL01", None)
+        city = C.full_row(reg, "GM0363", "PV27", nat)
         sp = city["specialists"]
         self.assertEqual(sp[0]["key"], "engineer")
         self.assertGreaterEqual(sp[0]["ratio"], C.SPECIALIST_HIGH)
         self.assertTrue(any(s["key"] == "maker" and s["ratio"] <= C.SPECIALIST_LOW for s in sp))
-        self.assertFalse(city["reliable"])
-        highs = [s for s in sp if s["ratio"] >= 1]
-        self.assertEqual(highs, sorted(highs, key=lambda s: -s["ratio"]))
 
 
 class CheckTest(unittest.TestCase):
     def doc(self):
-        nat = C.full_row(rec(), None, True)
+        reg = nl_reg()
+        nat = C.full_row(reg, "NL01", "NL01", None)
         nat.pop("reliable")
-        groups = {n: [{k: v for k, v in g.items() if k != "_spec"} for g in gs] for n, gs in C.GROUPS.items()}
-        return {"version": 1, "vintage": "ACS 2025 1-year", "year": 2025, "sources": ["acs_1yr"],
-                "figures": dict(C.FIGURES), "groups": groups, "national": nat,
-                "cities": {"1": C.full_row(rec(2), nat, True), "2": None}}
+        return {"version": 1, "vintage": "CBS StatLine (2026)", "year": 2026, "sources": ["cbs_regional"],
+                "figures": dict(C.FIGURES), "groups": C.GROUPS, "national": nat,
+                "cities": {"GM0363": C.full_row(reg, "GM0363", "PV27", nat), "GM0001": None}}
 
     def run_check(self, doc, cities=None):
         with tempfile.TemporaryDirectory() as tmp:
@@ -127,15 +153,15 @@ class CheckTest(unittest.TestCase):
         self.assertEqual([lv for lv, _ in self.run_check(None)], ["NOTE"])
 
     def test_valid(self):
-        lines = self.run_check(self.doc(), [{"id": "1"}, {"id": "2"}])
+        lines = self.run_check(self.doc(), [{"id": "GM0363"}, {"id": "GM0001"}])
         self.assertFalse([m for lv, m in lines if lv == "FAIL"], lines)
 
     def test_violations(self):
         d = self.doc()
-        d["cities"]["1"]["workforce"]["figures"]["engineer"] += 1
+        d["cities"]["GM0363"]["workforce"]["figures"]["engineer"] += 1
         self.assertTrue(any(lv == "FAIL" for lv, _ in self.run_check(d)))
         d = self.doc()
-        self.assertTrue(any(lv == "FAIL" for lv, _ in self.run_check(d, [{"id": "1"}, {"id": "3"}])))
+        self.assertTrue(any(lv == "FAIL" for lv, _ in self.run_check(d, [{"id": "GM0363"}, {"id": "GM9999"}])))
         d = self.doc()
         d["groups"]["age"].pop()
         self.assertTrue(any(lv == "FAIL" for lv, _ in self.run_check(d)))

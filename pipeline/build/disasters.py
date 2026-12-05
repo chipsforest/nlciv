@@ -1,150 +1,148 @@
-"""disasters.json – FEMA major-disaster declarations by county and state, and NOAA billion-dollar disasters
-by state (lazy-loaded by the Disasters advisor and the City View; see docs/DATA_CONTRACTS.md).
+"""disasters.json – Dutch earthquakes (M ≥ 1.0 since 2000) from KNMI's seismic catalog (`knmi_hazards`).
 
-Also the shared helper `county_declarations()`, used by the Disasters lens (lenses.py) and the
-counties.json `disasters` column, so all three count declarations the same way.
+Maps KNMI domestic earthquakes (`foreign is None`: induced Groningen/northern gas & salt extraction earthquakes and
+tectonic southern Roer Valley Graben earthquakes) onto Dutch municipalities (`pdok_boundaries`) and provinces, with
+annual timelines, strongest events and most recent events.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
 from pathlib import Path
 
+from ..core.geo import MapProjection, Shape, ShapeIndex
+from ..core.hexgrid import HexGrid
 from ..core.store import load_interim, load_interim_payload, write_web
 
-REQUIRES = ["_world", "fema_declarations", "noaa_billions"]
+REQUIRES = ["_world", "pdok_boundaries", "knmi_hazards"]
 PRODUCES = ["disasters.json"]
 
-FEMA_TYPES = [
-    {"id": "hurricane", "name": "Hurricanes & tropical storms",
-     "incident_types": ["Hurricane", "Tropical Storm", "Tropical Depression", "Typhoon"]},
-    {"id": "flood", "name": "Floods & landslides", "incident_types": ["Flood", "Dam/Levee Break", "Mud/Landslide"]},
-    {"id": "fire", "name": "Wildfires", "incident_types": ["Fire"]},
-    {"id": "severe_storm", "name": "Severe storms & tornadoes",
-     "incident_types": ["Severe Storm", "Severe Storm(s)", "Tornado", "Straight-Line Winds"]},
-    {"id": "winter", "name": "Winter storms, ice & freezes",
-     "incident_types": ["Winter Storm", "Snowstorm", "Severe Ice Storm", "Freezing"]},
-    {"id": "other", "name": "Other (earthquakes, coastal storms, tsunamis, …)", "incident_types": []},
+QUAKE_TYPES = [
+    {"id": "induced", "name": "Induced (gas & subsurface extraction)"},
+    {"id": "tectonic", "name": "Tectonic (natural fault slip)"},
 ]
-TYPE_IDS = [t["id"] for t in FEMA_TYPES]
-_TYPE_OF = {it: t["id"] for t in FEMA_TYPES for it in t["incident_types"]}
-NOAA_TYPES = [
-    {"id": "drought", "name": "Drought"}, {"id": "flooding", "name": "Flooding"}, {"id": "freeze", "name": "Freeze"},
-    {"id": "severe_storm", "name": "Severe storm"}, {"id": "tropical_cyclone", "name": "Tropical cyclone"},
-    {"id": "wildfire", "name": "Wildfire"}, {"id": "winter_storm", "name": "Winter storm"},
-]
-RECENT_DAYS = 365
-FEMA_RULE = ("Distinct major-disaster (DR) declarations naming the county since {start}, one per disaster number "
-             "(FEMA lists New England towns separately under one county code); Biological (COVID-19) and emergency "
-             "(EM) or fire-management (FM) declarations excluded; statewide or tribal designations count for the "
-             "state only. Connecticut's planning regions count a disaster declared for any old county they overlap "
-             "(Census Bureau town crosswalk). A declaration is an administrative act, not a measure of damage.")
+RECENT_COUNT = 30
+STRONGEST_COUNT = 15
+
+RULE_TEXT = (
+    "Earthquakes in the Netherlands of local magnitude ≥ 1.0 since 2000 (KNMI FDSNWS seismic catalog, foreign events "
+    "excluded). Assigned to municipalities by epicentre polygon containment (`pdok_boundaries`). Zero means no recorded "
+    "event M ≥ 1.0 within the municipality since 2000."
+)
 
 
-def incident_type(raw: str) -> str:
-    return _TYPE_OF.get(raw, "other")
+def locate_quakes(world: dict, bounds: dict, quakes: list[dict]) -> list[dict]:
+    """Attach municipality geoid/name, province abbr, map x/y and hex cell to each Dutch earthquake."""
+    proj = MapProjection(**world["projection"])
+    grid = HexGrid(**world["grid"])
+    munis = sorted(bounds["municipalities"], key=lambda m: m["geoid"])
+    shapes = [Shape([[proj(lon, lat) for lon, lat in r] for r in m["rings"]]) for m in munis]
+    idx = ShapeIndex(shapes, cell_km=10)
 
-
-def _map_counties(geoids, ct: dict, on_map: set) -> set:
-    out = set()
-    for g in geoids:
-        for m in ct.get(g, [g]):
-            if m in on_map:
-                out.add(m)
-    return out
-
-
-def county_declarations(fema: dict, counties: list[str]) -> dict[str, dict]:
-    """geoid → {"total", <type id>: n, "last_date"} for every county on the map (0 = none declared, a real zero)."""
-    on_map = set(counties)
-    ct = fema.get("ct_crosswalk", {})
-    out = {g: {"total": 0, **{t: 0 for t in TYPE_IDS}, "last_date": None} for g in counties}
-    for d in fema["disasters"].values():
-        t = incident_type(d["type"])
-        for g in _map_counties(d["counties"], ct, on_map):
-            rec = out[g]
-            rec["total"] += 1
-            rec[t] += 1
-            if rec["last_date"] is None or d["date"] > rec["last_date"]:
-                rec["last_date"] = d["date"]
+    out = []
+    for q in quakes:
+        if q.get("foreign") is not None:
+            continue
+        x, y = proj(q["lon"], q["lat"])
+        cell = grid.cell_at(x, y)
+        k = idx.locate(x, y)
+        m = munis[k] if k >= 0 else None
+        out.append({
+            **q,
+            "municipality": m["geoid"] if m else None,
+            "municipality_name": m["name"] if m else None,
+            "province": m["state_abbr"] if m else None,
+            "x": round(x, 1),
+            "y": round(y, 1),
+            "cell": cell if 0 <= cell < grid.size else None,
+        })
     return out
 
 
 def build() -> None:
     world = load_interim("_world")
-    fema_payload = load_interim_payload("fema_declarations")
-    fema = fema_payload["data"]
-    noaa_payload = load_interim_payload("noaa_billions")
-    noaa = noaa_payload["data"]
-    counties = world["counties"]
-    on_map = set(counties)
-    ct = fema["ct_crosswalk"]
+    bounds = load_interim("pdok_boundaries")
+    knmi_p = load_interim_payload("knmi_hazards")
+    knmi = knmi_p["data"]
+    geoids = world["counties"]
 
-    per = county_declarations(fema, counties)
-    cols = ["geoid", "total", *TYPE_IDS, "last_date"]
-    rows = [[g, *(per[g][c] for c in cols[1:])] for g in counties]
+    located = locate_quakes(world, bounds, knmi.get("earthquakes") or [])
 
+    per = {g: {"total": 0, "induced": 0, "tectonic": 0, "max_mag": None, "last_date": None} for g in geoids}
     states: dict[str, dict] = {}
-    for d in fema["disasters"].values():
-        s = states.setdefault(d["state"], {"total": 0, "statewide": 0, "by_type": {t: 0 for t in TYPE_IDS}})
-        s["total"] += 1
-        s["by_type"][incident_type(d["type"])] += 1
-        s["statewide"] += 1 if d["statewide"] else 0
+    by_year: dict[int, dict] = {}
 
-    as_of = fema["as_of"]
-    cutoff = (date.fromisoformat(as_of) - timedelta(days=RECENT_DAYS)).isoformat()
-    recent = []
-    for num, d in fema["disasters"].items():
-        if d["date"] < cutoff:
-            continue
-        mapped = sorted(_map_counties(d["counties"], ct, on_map))
-        recent.append({"disaster": int(num), "type": incident_type(d["type"]), "incident_type": d["type"],
-                       "title": d["title"].title(), "date": d["date"], "state": d["state"], "counties": mapped,
-                       "statewide": d["statewide"], "areas": len(d["counties"])})
-    recent.sort(key=lambda r: (r["date"], r["disaster"]), reverse=True)
+    for q in located:
+        kind = "induced" if q.get("kind") == "induced" else "tectonic"
+        mag = q.get("magnitude")
+        dt = q.get("date")
+        yr = int(dt[:4]) if dt else None
 
-    by_year: dict[int, list] = {}
-    for e in noaa["events"]:
-        y = by_year.setdefault(int(e["begin"][:4]), [0, 0])
-        y[0] += 1
-        y[1] += e["cost_usd"]
-    y0, y1 = noaa["years"]
-    events = noaa["events"]
-    noaa_out = {
-        "years": [y0, y1], "final": noaa["final"], "unit": "USD, CPI-adjusted",
-        "rule": "Weather and climate disasters costing at least $1 billion each (CPI-adjusted). State figures "
-        "are each state's share of the events that touched it; events span states, so never sum states.",
-        "types": NOAA_TYPES,
-        "states": {st: {"count": v.get("count"), "cost_usd": v.get("cost_usd")} for st, v in sorted(noaa["states"].items())},
-        "national": {
-            "events": len(events), "cost_usd": sum(e["cost_usd"] for e in events),
-            "deaths": sum(e["deaths"] for e in events if e["deaths"] is not None),
-            "by_year": [{"year": y, "events": by_year.get(y, [0, 0])[0], "cost_usd": by_year.get(y, [0, 0])[1]}
-                        for y in range(y0, y1 + 1)],
-            "costliest": sorted(events, key=lambda e: -e["cost_usd"])[:10],
-        },
-    }
+        g = q.get("municipality")
+        if g in per:
+            rec = per[g]
+            rec["total"] += 1
+            rec[kind] += 1
+            if mag is not None and (rec["max_mag"] is None or mag > rec["max_mag"]):
+                rec["max_mag"] = round(mag, 2)
+            if dt and (rec["last_date"] is None or dt > rec["last_date"]):
+                rec["last_date"] = dt
 
-    write_web("disasters.json", {
+        st = q.get("province")
+        if st:
+            s = states.setdefault(st, {"total": 0, "induced": 0, "tectonic": 0, "max_mag": None, "last_date": None})
+            s["total"] += 1
+            s[kind] += 1
+            if mag is not None and (s["max_mag"] is None or mag > s["max_mag"]):
+                s["max_mag"] = round(mag, 2)
+            if dt and (s["last_date"] is None or dt > s["last_date"]):
+                s["last_date"] = dt
+
+        if yr is not None:
+            yrec = by_year.setdefault(yr, {"year": yr, "total": 0, "induced": 0, "tectonic": 0, "max_mag": None})
+            yrec["total"] += 1
+            yrec[kind] += 1
+            if mag is not None and (yrec["max_mag"] is None or mag > yrec["max_mag"]):
+                yrec["max_mag"] = round(mag, 2)
+
+    cols = ["geoid", "total", "induced", "tectonic", "max_mag", "last_date"]
+    rows = [[g, *(per[g][c] for c in cols[1:])] for g in geoids]
+
+    y0 = min(by_year) if by_year else 2000
+    y1 = max(by_year) if by_year else 2026
+    timeline = [
+        by_year.get(y, {"year": y, "total": 0, "induced": 0, "tectonic": 0, "max_mag": None})
+        for y in range(y0, y1 + 1)
+    ]
+
+    newest = sorted(located, key=lambda q: (q.get("date") or "", q.get("magnitude") or 0), reverse=True)
+    strongest = sorted(located, key=lambda q: (q.get("magnitude") or 0, q.get("date") or ""), reverse=True)
+
+    mags = [q["magnitude"] for q in located if q.get("magnitude") is not None]
+    doc = {
         "version": 1,
-        "vintage": {"fema": fema_payload["vintage"], "noaa": noaa_payload["vintage"]},
-        "sources": ["fema_declarations", "noaa_billions"],
-        "fema": {
-            "window": [fema["window_start"], as_of], "as_of": as_of,
-            "rule": FEMA_RULE.format(start=fema["window_start"]),
-            "types": FEMA_TYPES,
-            "counties": {"columns": cols, "rows": rows},
-            "states": dict(sorted(states.items())),
-            "recent_days": RECENT_DAYS,
-            "recent": recent,
+        "vintage": knmi_p.get("vintage") or "KNMI seismic catalog (2000–2026)",
+        "sources": ["knmi_hazards"],
+        "rule": RULE_TEXT,
+        "window": [y0, y1],
+        "types": QUAKE_TYPES,
+        "national": {
+            "total": len(located),
+            "induced": sum(1 for q in located if q.get("kind") == "induced"),
+            "tectonic": sum(1 for q in located if q.get("kind") != "induced"),
+            "max_mag": round(max(mags), 2) if mags else None,
+            "municipalities_hit": sum(1 for r in rows if r[1] > 0),
         },
-        "noaa": noaa_out,
-    })
-    hit = sum(1 for r in rows if r[1])
+        "municipalities": {"columns": cols, "rows": rows},
+        "states": dict(sorted(states.items())),
+        "by_year": timeline,
+        "recent": newest[:RECENT_COUNT],
+        "strongest": strongest[:STRONGEST_COUNT],
+    }
+    write_web("disasters.json", doc)
     top = max(rows, key=lambda r: r[1])
-    print(f"    {len(fema['disasters'])} DR disasters; {hit} of {len(rows)} counties declared at least once "
-          f"(most: {top[0]} with {top[1]}); {len(recent)} in the last {RECENT_DAYS} days")
+    print(f"    {len(located)} Dutch earthquakes ({doc['national']['induced']} induced, {doc['national']['tectonic']} tectonic); "
+          f"{doc['national']['municipalities_hit']} of {len(rows)} municipalities hit (most: {top[0]} with {top[1]})")
 
 
 # ---------------------------------------------------------------- check
@@ -154,55 +152,38 @@ def check(web_dir) -> list[tuple[str, str]]:
     web_dir = Path(web_dir)
     path = web_dir / "disasters.json"
     if not path.exists():
-        return [("NOTE", "disasters.json not built (optional; run: uv run python -m pipeline build disasters --deps)")]
+        return [("NOTE", "disasters.json not built (optional)")]
     out = []
     fail = lambda m: out.append(("FAIL", f"disasters.json: {m}"))
     doc = json.loads(path.read_text())
-    for k in ("version", "vintage", "sources", "fema", "noaa"):
+    for k in ("version", "vintage", "sources", "types", "national", "municipalities", "states", "by_year", "recent", "strongest"):
         if k not in doc:
             fail(f"missing key {k!r}")
     if any(lv == "FAIL" for lv, _ in out):
         return out
-    fema, noaa = doc["fema"], doc["noaa"]
-    try:
-        world = json.loads((web_dir / "world.json").read_text())
-        geoids = [c.get("geoid") if isinstance(c, dict) else c for c in world.get("counties") or []] or None
-    except (OSError, ValueError):
-        geoids = None
-    cols = fema.get("counties", {}).get("columns")
-    rows = fema.get("counties", {}).get("rows")
-    type_ids = [t.get("id") for t in fema.get("types", [])]
-    if cols != ["geoid", "total", *type_ids, "last_date"]:
-        fail(f"fema.counties.columns {cols} do not match the types")
+
+    muni = doc["municipalities"]
+    cols, rows = muni.get("columns"), muni.get("rows")
+    if cols != ["geoid", "total", "induced", "tectonic", "max_mag", "last_date"]:
+        fail(f"municipalities.columns {cols} unexpected")
     elif not isinstance(rows, list):
-        fail("fema.counties.rows missing")
+        fail("municipalities.rows missing")
     else:
-        if isinstance(geoids, list) and [r[0] for r in rows] != geoids:
-            fail("fema.counties rows are not in world.json counties order")
-        bad = [r[0] for r in rows if len(r) != len(cols) or not all(isinstance(v, int) and v >= 0 for v in r[1:-1])
-               or sum(r[2:-1]) != r[1] or (r[-1] is not None and not isinstance(r[-1], str))]
+        bad = [r[0] for r in rows if len(r) != len(cols) or not all(isinstance(v, int) and v >= 0 for v in r[1:4])
+               or r[2] + r[3] != r[1]]
         if bad:
-            fail(f"{len(bad)} county rows malformed or with types not summing to total (e.g. {bad[:3]})")
-        else:
-            hit = sum(1 for r in rows if r[1])
-            out.append(("PASS", f"fema: {len(rows)} counties, {hit} with at least one declaration, window "
-                                f"{fema.get('window')}, {len(fema.get('recent', []))} recent declarations"))
-    for st, v in (fema.get("states") or {}).items():
-        if sum(v.get("by_type", {}).values()) != v.get("total"):
-            fail(f"fema.states.{st}: by_type does not sum to total")
+            fail(f"{len(bad)} municipality rows malformed (e.g. {bad[:3]})")
+
+    nat = doc["national"]
+    by_year = doc["by_year"]
+    if sum(y.get("total", 0) for y in by_year) != nat.get("total"):
+        fail("by_year totals do not sum to national.total")
+    for st, v in (doc.get("states") or {}).items():
+        if (v.get("induced", 0) + v.get("tectonic", 0)) != v.get("total"):
+            fail(f"states.{st}: induced + tectonic != total")
             break
-    recent = fema.get("recent", [])
-    if [r.get("date") for r in recent] != sorted((r.get("date") for r in recent), reverse=True):
-        fail("fema.recent is not newest first")
-    nat = noaa.get("national", {})
-    if not noaa.get("states") or not nat.get("by_year"):
-        fail("noaa.states or noaa.national.by_year missing")
-    elif sum(y["events"] for y in nat["by_year"]) != nat.get("events"):
-        fail("noaa.national.by_year events do not sum to national.events")
-    else:
-        out.append(("PASS", f"noaa: {len(noaa['states'])} states/territories, {nat['events']} events "
-                            f"{noaa.get('years')}, ${nat['cost_usd'] / 1e12:.2f}T CPI-adjusted"
-                            + (" (final release)" if noaa.get("final") else "")))
     size = path.stat().st_size
-    out.append(("PASS" if size < 600_000 else "NOTE", f"disasters.json is {size / 1e3:.0f} kB (lazy-loaded)"))
+    if not out:
+        out.append(("PASS", f"disasters.json: {nat['total']} Dutch earthquakes ({nat['induced']} induced, "
+                            f"{nat['tectonic']} tectonic), {nat['municipalities_hit']} municipalities hit, {size / 1e3:.0f} kB"))
     return out

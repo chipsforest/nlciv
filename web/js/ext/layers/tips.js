@@ -9,13 +9,13 @@ const muted = (s) => `<span class="muted">${s}</span>`;
 const num = (n, d = 1) => (n == null || !Number.isFinite(n) ? "–" : compact(n));
 const sign = (x) => (x > 0 ? "+" : x < 0 ? "−" : "±");
 
-function usd(n) {
+function eur(n) {
   if (n == null || !Number.isFinite(n)) return "–";
   const a = Math.abs(n);
-  if (a >= 1e12) return `$${(n / 1e12).toFixed(2)} trillion`;
-  if (a >= 1e9) return `$${(n / 1e9).toFixed(a >= 1e10 ? 1 : 2)} billion`;
-  if (a >= 1e6) return `$${(n / 1e6).toFixed(1)} million`;
-  return `$${int(n)}`;
+  if (a >= 1e12) return `€${(n / 1e12).toFixed(2)} trillion`;
+  if (a >= 1e9) return `€${(n / 1e9).toFixed(a >= 1e10 ? 1 : 2)} billion`;
+  if (a >= 1e6) return `€${(n / 1e6).toFixed(1)} million`;
+  return `€${int(n)}`;
 }
 
 const HUB_NAME = { L: "Large airport", M: "Medium airport", S: "Small airport", N: "Regional airport" }; // size classes of infrastructure.json `hubs`
@@ -75,17 +75,15 @@ export const tips = {
     const mt = x.metrics || {};
     const lines = [`<b>${esc(x.name)}</b> ${muted(esc([x.state].filter(Boolean).join("")))}`];
     if (x.kind === "university") {
-      lines.push(`${esc(k)} · #${esc(x.rank)} by research spending`);
-      if (mt.rd_usd != null) lines.push(`R&amp;D ${usd(mt.rd_usd)} (FY${esc(mt.year)})${mt.federal_usd != null ? `, ${pct(mt.federal_usd / mt.rd_usd, 0)} federal` : ""}`);
-      if (mt.enrollment != null) lines.push(`${int(mt.enrollment)} students (12-month headcount, ${esc(mt.enrollment_year)})`);
-    } else if (x.curated) {
-      lines.push(`${esc(k)} · hand-picked (curated, not ranked by data)`);
-      if (mt.visits != null) lines.push(`${num(mt.visits)} recreation visits (${esc(mt.year)})`);
-      if (mt.designated) lines.push(`National Historic Landmark since ${esc(mt.designated)}`);
+      lines.push(`${esc(k)} · #${esc(x.rank)} by enrollment`);
+      if (mt.enrollment != null) lines.push(`<b>${int(mt.enrollment)}</b> students (DUO ${esc(mt.enrollment_year)})`);
+      else lines.push("Distance university (Open Universiteit)");
     } else {
-      lines.push(`${esc(k)} · #${esc(x.rank)} by visits${mt.unit_type ? ` among ${esc(mt.unit_type === "National Park" ? "National Parks" : "other park units")}` : ""}`);
-      if (mt.visits != null) lines.push(`<b>${num(mt.visits)}</b> recreation visits (${esc(mt.year)})${mt.visits_of ? ` ${muted(`(${esc(mt.visits_of)})`)}` : ""}`);
-      if (mt.area_km2 != null) lines.push(`${int(mt.area_km2)} km²`);
+      const what = mt.unit_type || "Protected area";
+      lines.push(`${esc(k)} · #${esc(x.rank)} by area (${esc(what)})`);
+      if (mt.hectares != null) lines.push(`<b>${int(mt.hectares)}</b> ha (${mt.area_km2} km²)`);
+      else if (mt.area_km2 != null) lines.push(`<b>${mt.area_km2}</b> km²`);
+      if (mt.designated) lines.push(`Designated ${esc(mt.designated)}`);
     }
     if (rule?.text) lines.push(muted(esc(rule.text)));
     return lines.join("<br>");
@@ -98,12 +96,12 @@ export const tips = {
       .map(([k, v]) => `${esc(MODE_STYLE[k]?.label || k)} ${Math.round(v * 100)}%`).join(" · ");
     const com = t.commodities?.[r.top_commodity];
     const lines = [
-      `<b>${esc(a)} ⇄ ${esc(b)}</b> ${muted(`trade route #${esc(r.rank)}`)}`,
-      `<b>${usd(r.value_musd * 1e6)}</b> of freight a year, ${num(r.tons_k * 1e3)} short tons (FAF ${esc(t.year ?? "")} estimate)`,
+      `<b>${esc(a)} ⇄ ${esc(b)}</b> ${muted(`freight route #${esc(r.rank)}`)}`,
+      `<b>${eur(r.value_musd * 1e6)}</b> of freight a year, ${num(r.tons_k * 1e3)} tonnes (${esc(t.year ?? "")})`,
     ];
     if (modes) lines.push(modes);
     if (com) lines.push(`Top commodity: ${esc(com)}`);
-    lines.push(muted("Both directions summed. Drawn as an arc between each zone's largest city: FAF records where freight starts and ends, not its route."));
+    lines.push(muted("Both directions summed."));
     return lines.join("<br>");
   },
 };

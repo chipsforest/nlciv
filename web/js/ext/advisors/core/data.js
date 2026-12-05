@@ -13,15 +13,19 @@ import { frameBox } from "./frame.js";
 // counties.json column key → lens id in lenses.json (see docs/DATA_CONTRACTS.md; a key with no lens is simply not listed).
 const COUNTY_LENS = {
   density: "density", growth: "growth", home_value: "home", homeownership: "homeownership", rental: "rental",
+  median_income: "income", poverty: "poverty", unemployment: "unemployment", degrees: "degrees", tech_occ: "tech_occ",
+  amenities: "amenities", mhlth: "mhlth", faith: "faith", faith_tradition: "faith_tradition", disasters: "disasters",
   age_old: "age_old", age_young: "age_young", origin_out: "origin_out", origin_eu: "origin_eu", agri: "agri",
   forest: "forest", crop: "farmland", shrub: "sand", developed: "developed",
 };
-// Municipal measures we can roll up to provinces and cities as population-weighted means. The age and origin shares are
-// shares of residents, so their weighted mean is the area's own share; the tenure shares are shares of homes, weighted
-// here by residents (an approximation). `agri` is a share of land, not of people, so it is not rolled up.
-const ROLLUP = ["density", "age_old", "age_young", "origin_out", "origin_eu", "origin_nl", "homeownership", "rental", "corporation"];
+// Municipal measures we can roll up to provinces and cities as population-weighted means.
+const ROLLUP = [
+  "density", "age_old", "age_young", "origin_out", "origin_eu", "origin_nl",
+  "homeownership", "rental", "corporation",
+  "poverty", "degrees", "tech_occ", "amenities", "mhlth", "faith",
+];
 // Rolled-up means that only approximate the area's true value.
-const APPROX = new Set(["homeownership", "rental", "corporation"]);
+const APPROX = new Set(["homeownership", "rental", "corporation", "poverty", "degrees", "tech_occ", "amenities", "mhlth"]);
 // Municipal counts summed to provinces and cities, with their share recomputed from the implied denominators
 // (count ÷ share = the municipality's base population), so the area's share is exact, not a mean of county shares.
 const SUMS = []; // [count key, share key] pairs of counts summed over the member municipalities (none in the Dutch columns)
@@ -293,7 +297,8 @@ export function shortCounty(name) {
 
 function groupOf(k) {
   if (["population", "density", "growth", "age_old", "age_young", "origin_out", "origin_eu", "origin_nl"].includes(k)) return "People";
-  if (["home_value"].includes(k)) return "Prosperity";
+  if (["home_value", "median_income", "poverty", "unemployment", "affordability"].includes(k)) return "Prosperity";
+  if (["degrees", "tech_occ"].includes(k)) return "Knowledge";
   if (["homeownership", "rental", "corporation"].includes(k)) return "Housing";
   if (["forest", "crop", "shrub", "developed", "agri", "land_km2"].includes(k)) return "Land";
   if (["name", "state", "metro"].includes(k)) return "Name";
@@ -355,16 +360,15 @@ export async function extendData(data, names) {
 function extendDistricts(data, d) {
   const { metros, counties } = data.levels;
   const cat = new Map((d.catalog || []).map((c) => [c.id, c]));
-  const vint = d.vintage || "BLS QCEW";
+  const vint = d.vintage || "CBS 83582NED";
   const lb = (x) => (x?.lower_bound ? " (at least)" : "");
   metros.addFields([
-    F4("city_type", "City type", "text", { source: "bls_qcew", group: "Districts", description: `The city's badge: named after its strongest district, by its speciality when one is at least 3× the national share of jobs (${vint}). Blank: no district passes (a diversified economy).` }),
-    F4("districts", "Districts", "text", { source: "bls_qcew", group: "Districts", description: `Industry districts the metro qualifies for, strongest first. ${d.rule?.text || ""}` }),
-    F4("n_districts", "Number of districts", "int", { source: "bls_qcew", group: "Districts", description: "How many districts pass the rule (up to 5)." }),
-    F4("qcew_jobs", "Jobs (QCEW)", "int", { unit: "covered jobs, where the employer is", source: "bls_qcew", group: "Districts", description: `Annual average covered jobs, all ownerships, summed over member counties (${vint}). Counted where the employer is, unlike the ACS figures (where people live).` }),
-    F4("qcew_pay", "Average pay (QCEW)", "usd", { unit: "$ per job per year", source: "bls_qcew", group: "Districts", description: `Average annual pay per covered job (${vint}).` }),
-    F4("top_industry", "Most specialised industry", "text", { source: "bls_qcew", group: "Districts", description: "The detailed industry (of those this project fetches) with the highest location quotient and at least 1,000 jobs." }),
-    F4("top_lq", "Its location quotient", "lq", { unit: "× the national share of jobs", source: "bls_qcew", group: "Districts", description: "Location quotient of the most specialised industry: its share of the metro's jobs ÷ its share of US jobs. A lower bound where BLS withheld some counties." }),
+    F4("city_type", "City type", "text", { source: "cbs_economy", group: "Districts", description: `The city's badge: named after its strongest district, by its speciality when one is at least 2× the national share of jobs (${vint}). Blank: no district passes (a diversified economy).` }),
+    F4("districts", "Districts", "text", { source: "cbs_economy", group: "Districts", description: `Industry districts the city qualifies for, strongest first. ${d.rule?.text || ""}` }),
+    F4("n_districts", "Number of districts", "int", { source: "cbs_economy", group: "Districts", description: "How many districts pass the rule (up to 5)." }),
+    F4("qcew_jobs", "Employee jobs (CBS)", "int", { unit: "employee jobs, where the employer is", source: "cbs_economy", group: "Districts", description: `Employee jobs in all SBI 2008 sections, counted where the workplace is (${vint}).` }),
+    F4("top_industry", "Most specialised sector", "text", { source: "cbs_economy", group: "Districts", description: "The SBI 2008 section with the highest location quotient and at least 500 employee jobs." }),
+    F4("top_lq", "Its location quotient", "lq", { unit: "× the national share of jobs", source: "cbs_economy", group: "Districts", description: "Location quotient of the most specialised SBI sector: its share of city jobs ÷ its share of Dutch jobs." }),
   ]);
   for (const r of metros.rows) {
     const c = d.cities?.[r.key];
@@ -373,15 +377,15 @@ function extendDistricts(data, d) {
       city_type: c?.badge?.label ?? null,
       districts: c ? (c.districts || []).map((x) => cat.get(x.id)?.name || x.id).join(", ") || null : null,
       n_districts: c ? (c.districts || []).length : null,
-      qcew_jobs: c?.emp ?? null, qcew_pay: c?.avg_pay ?? null,
+      qcew_jobs: c?.emp ?? null,
       top_industry: top ? `${d.industries?.[top.naics]?.title || top.naics}${lb(top)}` : null,
       top_lq: top?.lq ?? null,
     });
   }
   if (counties && d.counties) {
     counties.addFields([
-      F4("districts", "Districts", "text", { source: "bls_qcew", group: "Districts", description: `Industry districts the county qualifies for, strongest first (${vint}). ${d.rule?.county_note || ""}` }),
-      F4("qcew_jobs", "Jobs (QCEW)", "int", { unit: "covered jobs, where the employer is", source: "bls_qcew", group: "Districts", description: `Annual average covered jobs, all ownerships (${vint}).` }),
+      F4("districts", "Districts", "text", { source: "cbs_economy", group: "Districts", description: `Industry districts the municipality qualifies for, strongest first (${vint}). ${d.rule?.county_note || ""}` }),
+      F4("qcew_jobs", "Employee jobs (CBS)", "int", { unit: "employee jobs, where the employer is", source: "cbs_economy", group: "Districts", description: `Employee jobs across SBI 2008 sectors (${vint}).` }),
     ]);
     for (const r of counties.rows) {
       const c = d.counties[r.key];
@@ -391,38 +395,35 @@ function extendDistricts(data, d) {
   }
 }
 
-// Citizens: a few telling shares of each ACS row (the City View draws the whole mix as person icons).
+// Citizens: shares from CBS regional rows (the City View draws the whole mix as person icons).
 const CZ = [
-  ["workforce", "executive", "Executives & managers"], ["workforce", "engineer", "Engineers & scientists"], ["workforce", "healer", "Health workers"],
-  ["workforce", "service", "Service workers"], ["workforce", "farmer", "Farmers & foresters"], ["workforce", "builder", "Builders & repairers"],
-  ["workforce", "maker", "Factory & transport workers"],
-  ["age", "child", "Children"], ["age", "young", "Young adults"], ["age", "elder", "Elders 65+"],
-  ["commute", "drove_alone", "Drive alone"], ["commute", "transit", "Public transit"], ["commute", "walk", "Walk to work"], ["commute", "home", "Work from home"],
-  ["education", "graduate", "Graduate degrees"],
-  ["nativity", "born_in_state", "Born in the state"], ["nativity", "foreign_born", "Born abroad (1-yr)"],
+  ["workforce", "executive", "Managers"], ["workforce", "engineer", "Technical & ICT"], ["workforce", "healer", "Health & care"],
+  ["workforce", "service", "Service workers"], ["workforce", "farmer", "Creative & agriculture"], ["workforce", "maker", "Transport & logistics"],
+  ["age", "child", "Under 15"], ["age", "young", "Ages 15–44"], ["age", "elder", "Aged 65+"],
+  ["commute", "car", "Car (driver)"], ["commute", "transit", "Public transit"], ["commute", "bike", "Bicycle"], ["commute", "walk", "Walk"],
+  ["education", "hbo_wo_ma", "Master & PhD"],
+  ["nativity", "origin_nl", "Origin Netherlands"], ["nativity", "origin_out", "Origin outside Europe"],
 ];
 function extendCitizens(data, cz) {
   const { metros } = data.levels;
-  const vint = cz.vintage || "ACS 1-year";
+  const vint = cz.vintage || "CBS StatLine";
   const label = new Map(Object.entries(cz.groups || {}).flatMap(([row, list]) => list.map((g) => [`${row}.${g.key}`, g.label])));
   const rowDesc = cz.rows || {};
   const grp = { workforce: "Citizens: work", age: "Citizens: age", commute: "Citizens: commute", education: "Citizens: education", nativity: "Citizens: origin" };
   metros.addFields([
     ...CZ.map(([row, key, lbl]) => F4(`cz_${key}`, lbl, "pct", {
-      unit: `share of ${(rowDesc[row] || row).toLowerCase()}`, source: "acs_1yr", group: grp[row],
-      description: `${label.get(`${row}.${key}`) || lbl}: share of ${(rowDesc[row] || row).toLowerCase()} (${vint}). Blank where Census left the area out of that table.${row === "commute" ? " Shares of workers, not of all residents." : ""}`,
+      unit: `share of ${(rowDesc[row] || row).toLowerCase()}`, source: "cbs_regional", group: grp[row],
+      description: `${label.get(`${row}.${key}`) || lbl}: share of ${(rowDesc[row] || row).toLowerCase()} (${vint}).${row === "commute" ? " Provincial ODiN travel-mode survey." : ""}`,
     })),
-    F4("cz_median_age", "Median age (1-yr)", "years", { unit: "years", source: "acs_1yr", group: grp.age, description: `Median age of residents, ACS B01002 (${vint}): the area's own median, unlike the county roll-up.` }),
-    F4("cz_degree", "Bachelor's or more (1-yr)", "pct", { unit: "of adults 25+", source: "acs_1yr", group: grp.education, description: `Adults 25+ with a bachelor's degree or higher (${vint}, C15003).` }),
-    F4("cz_specialist", "Most over-represented citizen", "text", { source: "acs_1yr", group: "Citizens", description: `The category most over-represented against the national share (at least 1.5×). ${cz.rule?.text || ""}` }),
+    F4("cz_degree", "HBO / WO degree", "pct", { unit: "of residents 15–74", source: "cbs_regional", group: grp.education, description: `Residents aged 15–74 with an HBO or university degree (${vint}, CBS 85525NED).` }),
+    F4("cz_specialist", "Most over-represented citizen", "text", { source: "cbs_regional", group: "Citizens", description: `The category most over-represented against the national share (at least 1.5×). ${cz.rule?.text || ""}` }),
   ]);
   for (const r of metros.rows) {
     const c = cz.cities?.[r.key];
     for (const [row, key] of CZ) r.v[`cz_${key}`] = c?.[row]?.shares?.[key] ?? null;
-    r.v.cz_median_age = c?.age?.median ?? null;
     r.v.cz_degree = c?.education?.bachelors_plus ?? null;
     const sp = (c?.specialists || []).find((s) => s.ratio >= 1);
-    r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${sp.ratio.toFixed(1)}${c.reliable === false ? " (micro: rough)" : ""}` : null;
+    r.v.cz_specialist = sp ? `${label.get(`${sp.row}.${sp.key}`) || sp.key} ×${sp.ratio.toFixed(1)}` : null;
   }
 }
 

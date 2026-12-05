@@ -23,13 +23,16 @@ import math
 from collections import deque
 
 from ..core.hexgrid import HexGrid
-from ..core.paths import WEB_DATA
+from ..core.paths import INTERIM, WEB_DATA
 from ..core.store import load_interim, write_web
 from .profile import YIELD_KEYS, Regional
 
-# resources.json is read when it exists but is not required: the resources builder is not ported yet, and a
-# missing REQUIRES file would make this builder permanently stale.
-REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"]
+# resources.json is optional (rebuild states after resources to populate energy).
+# cbs_economy is included in REQUIRES when present so GDP and jobs stay fresh.
+CBS_ECONOMY = "cbs_economy"
+REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"] + (
+    [CBS_ECONOMY] if (INTERIM / f"{CBS_ECONOMY}.json").exists() else []
+)
 PRODUCES = ["states.json"]
 
 # Suggested font height range as multiples of the hex radius (the US version used 14 and 110 km on 25 km hexes).
@@ -160,7 +163,9 @@ def energy_by_state() -> dict[str, dict] | None:
 def build() -> None:
     world = load_interim("_world")
     bounds = load_interim("pdok_boundaries")
-    reg = Regional(load_interim("cbs_regional"))
+    econ_path = INTERIM / f"{CBS_ECONOMY}.json"
+    econ_data = load_interim(CBS_ECONOMY) if econ_path.exists() else None
+    reg = Regional(load_interim("cbs_regional"), econ=econ_data)
     grid = HexGrid(**world["grid"])
     owner = world["owner"]
     names = {p["fips"]: p for p in bounds["provinces"]}

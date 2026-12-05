@@ -22,19 +22,26 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from ..core.geo import MapProjection
+from ..core.geo import MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import HexGrid
+from ..core.paths import INTERIM
 from ..core.store import load_interim, load_interim_payload, write_web
 from .cities import nearest_land
 from .profile import AREA, POP, WOZ, Regional
 
-REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"]
+OPT_INTERIMS = ("rivm_health", "cbs_religion", "knmi_hazards")
+REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"] + [
+    n for n in OPT_INTERIMS if (INTERIM / f"{n}.json").exists()
+]
 PRODUCES = ["lenses.json"]
 
 GROUPS = [
     {"id": "people", "name": "People"},
     {"id": "prosperity", "name": "Prosperity"},
-    {"id": "life", "name": "Housing"},
+    {"id": "knowledge", "name": "Knowledge"},
+    {"id": "life", "name": "Housing & Health"},
+    {"id": "faith", "name": "Faith"},
+    {"id": "hazards", "name": "Hazards"},
     {"id": "land", "name": "Land"},
 ]
 
@@ -127,6 +134,11 @@ class Figures:
             "home": latest_year(reg, c, WOZ),
             "tenure": latest_year(reg, c, OWNER),
             "agri": latest_year(reg, c, AGRI),
+            "income": reg.years.get("income") if reg.income else None,
+            "poverty": reg.years.get("kwb_prev") if reg.kwb_prev else None,
+            "labour": reg.years.get("labour") if reg.labour else None,
+            "edu": reg.years.get("edu") if reg.edu else None,
+            "occ": reg.years.get("occ") if reg.occ else None,
         }
 
     # --- helpers
@@ -203,6 +215,21 @@ class Figures:
         s = ha / (land * 100)
         return s if -1e-9 <= s <= 1 + 1e-9 else None
 
+    def median_income(self, code):
+        return self.reg.median_income(code) if self.year["income"] is not None else None
+
+    def poverty(self, code):
+        return self.reg.poverty(code) if self.year["poverty"] is not None else None
+
+    def unemployment(self, code):
+        return self.reg.unemployment(code) if self.year["labour"] is not None else None
+
+    def edu_high(self, code):
+        return self.reg.edu_high(code) if self.year["edu"] is not None else None
+
+    def tech_occ(self, code):
+        return self.reg.tech_occ(code) if self.year["occ"] is not None else None
+
 
 # ---------------------------------------------------------------- spreading municipalities over hexes
 
@@ -275,6 +302,35 @@ HOME_RAMP = ["#0b2a2e", "#165a5c", "#2f8f83", "#7cc29a", "#d4ecb0", "#ffffe0"]
 OWNER_RAMP = ["#1c1a05", "#45410f", "#76701d", "#a8a033", "#d4ce62", "#f8f6c4"]
 RENT_RAMP = ["#06232b", "#0d4a57", "#17758a", "#3ea6b5", "#8fd3d6", "#e2f6f4"]
 AGRI_RAMP = ["#141d05", "#2f4510", "#557019", "#84a02a", "#b8cf55", "#eef7b8"]
+INCOME_RAMP = ["#14202b", "#1e4458", "#2d757a", "#5aa878", "#a8d870", "#f4f2a6"]
+POVERTY_RAMP = ["#142428", "#2e485c", "#6c5b7b", "#c06c84", "#f67280", "#f8b195"]
+DEGREE_RAMP = ["#121830", "#223b68", "#2f6b9a", "#4ea8c8", "#9ad9de", "#eaf8f6"]
+HEALTH_RAMP = ["#2a1820", "#5e2c3e", "#8f525c", "#6b9272", "#9ed08c", "#e4f5be"]
+MHLTH_RAMP = ["#14262e", "#2a4a5e", "#5b6288", "#9a6c9e", "#d4849a", "#f8c8be"]
+FAITH_RAMP = ["#1c1712", "#473b24", "#786234", "#aa8b48", "#d9b968", "#f7e6a8"]
+QUAKE_RAMP = ["#161a24", "#2f3954", "#6e4664", "#b84e4c", "#e87e3c", "#ffd166"]
+
+FAITH_CATS = [
+    {"id": "catholic", "name": "Catholic", "color": "#4f86c6"},
+    {"id": "protestant", "name": "Protestant", "color": "#d99b38"},
+    {"id": "islam", "name": "Islam", "color": "#3f9c6e"},
+    {"id": "other", "name": "Other", "color": "#9a7bc9"},
+]
+
+
+def quake_counts(world: dict, bounds: dict, knmi: dict) -> dict[str, int]:
+    """{geoid: Dutch earthquake count (M >= 1.0 since 2000, foreign is None)} per municipality."""
+    proj = MapProjection(**world["projection"])
+    munis = sorted(bounds["municipalities"], key=lambda m: m["geoid"])
+    idx = ShapeIndex([Shape([[proj(lon, lat) for lon, lat in r] for r in m["rings"]]) for m in munis], cell_km=10)
+    counts = {m["geoid"]: 0 for m in munis}
+    for q in knmi.get("earthquakes") or []:
+        if q.get("foreign") is not None:
+            continue
+        k = idx.locate(*proj(q["lon"], q["lat"]))
+        if k >= 0:
+            counts[munis[k]["geoid"]] += 1
+    return counts
 
 
 def municipal_lenses(figs: Figures) -> list[dict]:
@@ -357,6 +413,42 @@ def municipal_lenses(figs: Figures) -> list[dict]:
             f"the table gives thousands of euros), CBS year {y['home']}. The WOZ value is the value assessed by the municipality for "
             "property tax, not the price a home sells for. Weighted by residents, not by homes.",
         },
+        *([{
+            "id": "income", "group": "prosperity", "name": "Household income", "icon": "l-income", "emoji": "💵",
+            "unit": "median disposable income, €", "format": "usd", "scale": "linear", "higher_is": "neutral", "ramp": INCOME_RAMP,
+            "source": src, "year": str(y["income"]), "fn": figs.median_income, "weight": "people", "digits": 0,
+            "note": f"Median disposable household income (CBS 86380NED, {y['income']}), private households incl. students. Resident-weighted over a hex's municipalities.",
+            "description": f"Median disposable income of private households (CBS 86380NED 'Mediaan besteedbaar inkomen', year {y['income']}). "
+            "Blank for Schiermonnikoog, Vlieland and Rozendaal where CBS suppresses the figure.",
+        }] if y["income"] is not None else []),
+        *([{
+            "id": "poverty", "group": "prosperity", "name": "Low-income share", "icon": "l-poverty", "emoji": "📉",
+            "unit": "share of residents", "format": "pct", "scale": "linear", "higher_is": "neutral", "ramp": POVERTY_RAMP,
+            "source": src, "year": str(y["poverty"]), "fn": figs.poverty, "weight": "people", "digits": 4,
+            "note": f"Residents in households below the CBS/SCP/Nibud poverty threshold (CBS KWB 85984NED, {y['poverty']}). Resident-weighted over a hex's municipalities.",
+            "description": f"Share of residents living in a household in poverty ('Personen in armoede', CBS Kerncijfers wijken en buurten {y['poverty']}, table 85984NED).",
+        }] if y["poverty"] is not None else []),
+        *([{
+            "id": "unemployment", "group": "prosperity", "name": "Unemployment", "icon": "unemployment", "emoji": "😐",
+            "unit": "unemployed ÷ labour force", "format": "pct", "scale": "linear", "higher_is": "neutral", "ramp": POVERTY_RAMP,
+            "source": src, "year": str(y["labour"]), "fn": figs.unemployment, "weight": "people", "digits": 4,
+            "note": f"ILO unemployment rate among residents aged 15–75 (CBS EBB 86271NED, {y['labour']}). Resident-weighted over a hex's municipalities.",
+            "description": f"Unemployed labour force as a share of the labour force aged 15–75 (CBS Arbeidsdeelname 86271NED, {y['labour']}).",
+        }] if y["labour"] is not None else []),
+        *([{
+            "id": "degrees", "group": "knowledge", "name": "Higher education", "icon": "l-degrees", "emoji": "🎓",
+            "unit": "share of 15–75", "format": "pct", "scale": "linear", "higher_is": "neutral", "ramp": DEGREE_RAMP,
+            "source": src, "year": str(y["edu"]), "fn": figs.edu_high, "weight": "people", "digits": 4,
+            "note": f"Residents aged 15–75 with an HBO or university (WO) degree (CBS 85525NED, {y['edu']}). Resident-weighted over a hex's municipalities.",
+            "description": f"Share of residents aged 15–75 whose highest attained education is HBO or university (CBS 85525NED, {y['edu']}).",
+        }] if y["edu"] is not None else []),
+        *([{
+            "id": "tech_occ", "group": "knowledge", "name": "Tech & ICT workforce", "icon": "l-bachelors", "emoji": "🔬",
+            "unit": "share of employed", "format": "pct", "scale": "linear", "higher_is": "neutral", "ramp": DEGREE_RAMP,
+            "source": src, "year": str(y["occ"]), "fn": figs.tech_occ, "weight": "people", "digits": 4,
+            "note": f"Employed residents in technical & ICT occupations (CBS 86277NED, {y['occ']}). Resident-weighted over a hex's municipalities.",
+            "description": f"Share of the employed labour force working in technical & ICT occupations ('Technische & ICT beroepen', CBS 86277NED, {y['occ']}).",
+        }] if y["occ"] is not None else []),
         {
             "id": "homeownership", "group": "life", "name": "Owner-occupied", "icon": "l-homeownership", "emoji": "🔑",
             "unit": "share of homes", "format": "pct", "scale": "linear", "higher_is": "neutral", "ramp": OWNER_RAMP,
@@ -498,6 +590,81 @@ def build() -> None:
             spec["description"] += " No figure for: " + ", ".join(munis.get(g, {}).get("name", g) for g in none[:12]) + "."
         lenses.append({**spec, "values": values})
 
+    def _try_interim(name: str):
+        if not (INTERIM / f"{name}.json").exists():
+            return None
+        try:
+            return load_interim(name)
+        except (FileNotFoundError, KeyError):
+            return None
+
+    # Optional Dutch sources: health (RIVM/CBS), religion (CBS), earthquakes (KNMI)
+    if hl := _try_interim("rivm_health"):
+        hl_m = hl.get("municipalities") or {}
+        hl_yr = str(hl.get("year") or 2024)
+        for lid, key, name, ramp, desc, note in (
+            ("amenities", "good_health", "Good health", HEALTH_RAMP,
+             f"Adults aged 18+ reporting good or very good perceived health (Gezondheidsmonitor {hl_yr}, CBS 86137NED).",
+             f"RIVM/GGD/CBS Gezondheidsmonitor {hl_yr} (adults 18+). Suppressed for Schiermonnikoog and Vlieland. Resident-weighted over a hex's municipalities."),
+            ("mhlth", "mhlth", "Mental distress", MHLTH_RAMP,
+             f"Adults aged 18+ with anxiety or depression feelings (MHI-5 ≤ 76, Gezondheidsmonitor {hl_yr}, CBS 86137NED).",
+             f"RIVM/GGD/CBS Gezondheidsmonitor {hl_yr} (adults 18+). Suppressed for Schiermonnikoog and Vlieland. Resident-weighted over a hex's municipalities."),
+        ):
+            cvals = [hl_m.get(g, {}).get(key) / 100 if pops[k] and hl_m.get(g, {}).get(key) is not None else None for k, g in enumerate(geoids)]
+            vals = [wmean(ps, cvals, 4) if owner[i] >= 0 else None for i, ps in enumerate(parts)]
+            lenses.append({
+                "id": lid, "group": "life", "name": name, "icon": "l-amenities", "emoji": "💚" if lid == "amenities" else "🧠",
+                "unit": "share of adults 18+", "format": "pct", "scale": "linear", "higher_is": "neutral",
+                "ramp": ramp, "source": "rivm_health", "year": hl_yr, "note": note, "description": desc, "values": vals,
+            })
+
+    if rel_doc := _try_interim("cbs_religion"):
+        rel = rel_doc.get("regions") or {}
+        st_fips = world["states"]
+        aff_vals = []
+        trad_vals = []
+        for i, o in enumerate(owner):
+            rec = rel.get(st_fips[o]) if o >= 0 else None
+            if not rec or rec.get("affiliated_pct") is None:
+                aff_vals.append(None)
+                trad_vals.append(None)
+            else:
+                aff_vals.append(round(rec["affiliated_pct"] / 100, 2))
+                best_k = max(range(len(FAITH_CATS)), key=lambda idx: rec.get(FAITH_CATS[idx]["id"]) or -1)
+                trad_vals.append(best_k)
+        lenses.append({
+            "id": "faith", "group": "faith", "name": "Religious affiliation", "icon": "l-faith", "emoji": "⛪",
+            "unit": "share of residents 15+", "format": "pct", "scale": "linear", "higher_is": "neutral",
+            "ramp": FAITH_RAMP, "source": "cbs_religion", "year": "2015",
+            "note": "Provincial survey share affiliated with a religion (CBS 83288NED, 2010–2015; discontinued). No municipal figures exist, so every hex in a province has the same value.",
+            "description": "Share of residents aged 15+ affiliated with a religious denomination, by province (CBS 83288NED, 2015).",
+            "values": aff_vals,
+        })
+        lenses.append({
+            "id": "faith_tradition", "group": "faith", "name": "Largest denomination", "icon": "l-faith_tradition", "emoji": "⛪",
+            "unit": "largest affiliated group", "format": "category", "scale": "linear", "higher_is": "neutral",
+            "ramp": [c["color"] for c in FAITH_CATS], "categories": FAITH_CATS,
+            "domain": [0, len(FAITH_CATS) - 1],
+            "source": "cbs_religion", "year": "2015",
+            "note": "Largest affiliated denomination in the province (CBS 83288NED, 2015). Note that in 7 of 12 provinces unaffiliated residents outnumber every denomination.",
+            "description": "Largest affiliated religious group by province (Catholic vs Protestant, CBS 83288NED, 2015). Every hex in a province shares its provincial survey figure.",
+            "values": trad_vals,
+        })
+
+    if knmi := _try_interim("knmi_hazards"):
+        qc = quake_counts(world, bounds, knmi)
+        cvals = [qc.get(g, 0) for g in geoids]
+        vals = [wmean(ps, cvals, 0) if owner[i] >= 0 else None for i, ps in enumerate(area)]
+        vals = [None if v is None else int(v) for v in vals]
+        lenses.append({
+            "id": "disasters", "group": "hazards", "name": "Earthquakes (M ≥ 1.0)", "icon": "l-disasters", "emoji": "🌋",
+            "unit": "earthquakes since 2000", "format": "int", "scale": "linear", "higher_is": "neutral",
+            "ramp": QUAKE_RAMP, "source": "knmi_hazards", "year": "2000–2026",
+            "note": "KNMI seismic catalog (local magnitude ≥ 1.0 since 2000, Dutch territory only). Induced gas-field quakes in Groningen and tectonic quakes in Limburg; area-weighted over a hex's municipalities.",
+            "description": "Recorded earthquakes of magnitude ≥ 1.0 within each municipality since 2000 (KNMI FDSNWS catalog, foreign events excluded).",
+            "values": vals,
+        })
+
     pct = world.get("pct")
     if pct:
         cover = world.get("cover") or [1] * grid.size  # cover 0 = no land-cover samples: no data, not 0%
@@ -516,6 +683,8 @@ def build() -> None:
         print("    _world has no land-cover shares (pct) yet: land lenses skipped")
 
     for lens in lenses:
+        if lens["format"] == "category":
+            continue
         if lens["id"] == "growth":  # diverging: the middle of the ramp is 'no change'
             lens["domain"] = symmetric_domain(lens["values"])
             if lens["domain"]:
@@ -525,7 +694,8 @@ def build() -> None:
         lens["domain"] = percentile_domain(lens["values"], lens["scale"] == "log")
         lens["description"] += DOMAIN_NOTE
     lenses = [l for l in lenses if l.get("domain")]  # a lens with no values at all would have no scale
-    lenses.sort(key=lambda l: EXPECT.index(l["id"]))
+    order = {lid: idx for idx, lid in enumerate(LENS_ORDER)}
+    lenses.sort(key=lambda l: order.get(l["id"], 999))
 
     groups = [g for g in GROUPS if any(l["group"] == g["id"] for l in lenses)]
     write_web("lenses.json", {"vintage": payload.get("vintage") or f"CBS StatLine ({reg.end})", "groups": groups, "lenses": lenses})
@@ -533,10 +703,19 @@ def build() -> None:
 
 # ---------------------------------------------------------------- builder check (run by `pipeline check`)
 
-# Lens ids this builder writes, with the figure each one is a share or amount of (all CBS unless noted).
+# Core 14 lenses (always built from 70072ned + TOP250NL), plus optional lenses when their tables/interims exist.
 EXPECT = ["density", "growth", "age_old", "age_young", "origin_out", "origin_eu", "home", "homeownership", "rental", "agri",
-          "forest", "farmland", "sand", "developed"]  # also the order of the lens picker
-NO_ZERO = {"density", "home"}  # a hex value of exactly 0 here would be a stand-in for "unknown"
+          "forest", "farmland", "sand", "developed"]
+LENS_ORDER = [
+    "density", "growth", "age_old", "age_young", "origin_out", "origin_eu",
+    "income", "poverty", "unemployment", "home",
+    "degrees", "tech_occ",
+    "homeownership", "rental", "amenities", "mhlth",
+    "faith", "faith_tradition",
+    "disasters",
+    "agri", "forest", "farmland", "sand", "developed",
+]
+NO_ZERO = {"density", "home", "income"}  # a hex value of exactly 0 here would be a stand-in for "unknown"
 
 
 def check(web_dir) -> list[tuple[str, str]]:
@@ -552,10 +731,11 @@ def check(web_dir) -> list[tuple[str, str]]:
     if not any(l.get("source") == "cbs_regional" for l in by_id.values()):
         return [("NOTE", "lenses.json does not hold the CBS lenses of lenses.py: Dutch lens checks skipped")]
     out: list[tuple[str, str]] = []
-    for lid in EXPECT:
+    for lid in LENS_ORDER:
         lens = by_id.get(lid)
         if lens is None:
-            out.append(("NOTE", f"lens {lid} not built"))
+            if lid in EXPECT:
+                out.append(("NOTE", f"lens {lid} not built"))
             continue
         vals = lens.get("values") or []
         nums = sorted(v for v in vals if v is not None)
@@ -572,7 +752,7 @@ def check(web_dir) -> list[tuple[str, str]]:
             out.append(("PASS", f"lens {lid} ({lens.get('year') or lens.get('source')}): {len(nums)} hexes, median {nums[len(nums) // 2]}, range {nums[0]}…{nums[-1]}"))
         else:
             out.append(("WARN", f"lens {lid}: no values"))
-    extra = [i for i in by_id if i not in EXPECT]
+    extra = [i for i in by_id if i not in LENS_ORDER]
     if extra:
         out.append(("NOTE", f"lenses not known to lenses.py check: {extra}"))
     return out

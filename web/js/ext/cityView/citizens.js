@@ -1,74 +1,66 @@
-// City View "Citizens" rows: the metro's people as rows of small figures (citizens.json, ACS 1-year).
+// City View "Citizens" rows: the city's people as rows of small figures (citizens.json, CBS StatLine).
 //
 //   citizensHtml(m, data) → HTML      the rows (placeholders for the figure canvases)
 //   mountCitizens(host, m, data)       paints the figures and wires the hover / focus read-out
-//
-// Each row: N figures (workforce 20, ages 10, commute 10 from the file; education and origins 10, rounded here with
-// the same largest-remainder method), a caption ("each figure ≈ 72K workers"), a read-out line that a hovered or
-// focused figure fills ("1 in 7 workers in San Jose is an engineer, coder or scientist (US: 1 in 14)"), and a thin
-// U.S. bar for comparison. A row Census left out is said so, never drawn as zeros.
 import { esc, int, pct } from "../../format.js";
 import { compact } from "./fmt.js";
 import { CATEGORY_COLOR, figureCanvas, loadPainter } from "./figures.js";
 
 const ROWS = [
-  { id: "workforce", title: "Workforce", sub: "by occupation", noun: ["worker", "workers"], n: null },
-  { id: "age", title: "Generations", sub: "by age", noun: ["resident", "residents"], n: null },
-  { id: "commute", title: "Commute", sub: "how workers get to work", noun: ["worker", "workers"], n: null },
-  { id: "education", title: "Education", sub: "adults 25 and over", noun: ["adult", "adults 25+"], n: 10 },
-  { id: "nativity", title: "Origins", sub: "where residents were born", noun: ["resident", "residents"], n: 10 },
+  { id: "workforce", title: "Workforce", sub: "employed residents by occupation", noun: ["worker", "workers"], n: null },
+  { id: "age", title: "Generations", sub: "residents by age", noun: ["resident", "residents"], n: null },
+  { id: "commute", title: "Travel mode", sub: "provincial ODiN survey", noun: ["trip", "trips"], n: null },
+  { id: "education", title: "Education", sub: "residents aged 15–74", noun: ["resident", "residents"], n: 10 },
+  { id: "nativity", title: "Origins", sub: "CBS origin classification", noun: ["resident", "residents"], n: 10 },
 ];
 
-// [singular verb phrase, plural verb phrase] per category, for "1 in 7 workers in X is …" / "7 in 10 … are …".
+// [singular verb phrase, plural verb phrase] per category
 const PHRASE = {
   workforce: {
-    executive: ["is an executive or manager", "are executives or managers"],
-    engineer: ["is an engineer, coder or scientist", "are engineers, coders or scientists"],
-    scholar: ["is a teacher, lawyer, artist or media worker", "are teachers, lawyers, artists or media workers"],
-    healer: ["works in health care", "work in health care"],
-    service: ["works in food, cleaning, care or protective service", "work in food, cleaning, care or protective service"],
-    clerk: ["works in sales or an office", "work in sales or offices"],
-    farmer: ["farms, fishes or works in forestry", "farm, fish or work in forestry"],
-    builder: ["builds, installs or repairs", "build, install or repair"],
-    maker: ["works in a factory, transport or a warehouse", "work in factories, transport or warehouses"],
+    executive: ["is a manager", "are managers"],
+    engineer: ["works in engineering or ICT", "work in engineering or ICT"],
+    scholar: ["works in education, governance or law", "work in education, governance or law"],
+    healer: ["works in health or welfare", "work in health or welfare"],
+    service: ["works in service occupations", "work in service occupations"],
+    clerk: ["works in commerce, finance or administration", "work in commerce, finance or administration"],
+    farmer: ["works in creative, agricultural or other jobs", "work in creative, agricultural or other jobs"],
+    maker: ["works in transport or logistics", "work in transport or logistics"],
   },
   age: {
-    child: ["is a child (under 18)", "are children (under 18)"],
-    young: ["is a young adult (18–34)", "are young adults (18–34)"],
-    midlife: ["is middle-aged (35–64)", "are middle-aged (35–64)"],
+    child: ["is under 15", "are under 15"],
+    young: ["is aged 15–44", "are aged 15–44"],
+    midlife: ["is aged 45–64", "are aged 45–64"],
     elder: ["is 65 or older", "are 65 or older"],
   },
   commute: {
-    drove_alone: ["drives to work alone", "drive to work alone"],
-    carpool: ["carpools to work", "carpool to work"],
-    transit: ["takes public transit to work", "take public transit to work"],
-    walk: ["walks to work", "walk to work"],
-    other: ["bikes or takes a taxi, motorcycle or other way to work", "bike or take a taxi, motorcycle or other way to work"],
-    home: ["works from home", "work from home"],
+    car: ["goes by car (driver)", "go by car (driver)"],
+    carpool: ["goes as car passenger", "go as car passengers"],
+    transit: ["takes train, bus, tram or metro", "take train, bus, tram or metro"],
+    bike: ["cycles", "cycle"],
+    walk: ["walks", "walk"],
+    other: ["uses other or province-suppressed modes", "use other or province-suppressed modes"],
   },
   education: {
-    less_than_hs: ["has no high-school diploma", "have no high-school diploma"],
-    high_school: ["finished high school (or a GED) but no college", "finished high school (or a GED) but no college"],
-    some_college: ["has some college or an associate's degree", "have some college or an associate's degree"],
-    bachelors: ["has a bachelor's degree (and no higher)", "have a bachelor's degree (and no higher)"],
-    graduate: ["has a master's, professional degree or doctorate", "have a master's, professional degree or doctorate"],
+    primary: ["attained primary school", "attained primary school"],
+    vmbo_mbo1: ["attained VMBO / MBO-1", "attained VMBO / MBO-1"],
+    havo_vwo_mbo24: ["attained HAVO, VWO or MBO 2–4", "attained HAVO, VWO or MBO 2–4"],
+    hbo_wo_ba: ["holds an HBO or university Bachelor", "hold an HBO or university Bachelor"],
+    hbo_wo_ma: ["holds a Master's degree or PhD", "hold a Master's degree or PhD"],
   },
   nativity: {
-    born_in_state: ["was born in the state they live in", "were born in the state they live in"],
-    other_state: ["was born in another U.S. state", "were born in another U.S. state"],
-    native_abroad: ["was born a U.S. citizen abroad or in a U.S. territory", "were born U.S. citizens abroad or in U.S. territories"],
-    foreign_born: ["was born in another country", "were born in another country"],
+    origin_nl: ["is in CBS origin group Netherlands", "are in CBS origin group Netherlands"],
+    origin_eu: ["is in CBS origin group Europe (excl. NL)", "are in CBS origin group Europe (excl. NL)"],
+    origin_out: ["is in CBS origin group Outside Europe", "are in CBS origin group Outside Europe"],
   },
 };
 
-// Short legend labels (the file's labels are long).
 const SHORT = {
-  workforce: { executive: "Executives", engineer: "Engineers", scholar: "Teachers & arts", healer: "Health", service: "Service",
-    clerk: "Sales & office", farmer: "Farm", builder: "Builders", maker: "Makers & movers" },
-  age: { child: "Under 18", young: "18–34", midlife: "35–64", elder: "65+" },
-  commute: { drove_alone: "Drive alone", carpool: "Carpool", transit: "Transit", walk: "Walk", other: "Bike & other", home: "From home" },
-  education: { less_than_hs: "No diploma", high_school: "High school", some_college: "Some college", bachelors: "Bachelor's", graduate: "Graduate" },
-  nativity: { born_in_state: "This state", other_state: "Other state", native_abroad: "U.S. citizen abroad", foreign_born: "Other country" },
+  workforce: { executive: "Managers", engineer: "Tech & ICT", scholar: "Edu & legal", healer: "Health", service: "Service",
+    clerk: "Sales & office", farmer: "Creative & agri", maker: "Logistics" },
+  age: { child: "Under 15", young: "15–44", midlife: "45–64", elder: "65+" },
+  commute: { car: "Car (driver)", carpool: "Passenger", transit: "Transit", bike: "Bicycle", walk: "Walk", other: "Other" },
+  education: { primary: "Primary", vmbo_mbo1: "VMBO / MBO-1", havo_vwo_mbo24: "HAVO/VWO/MBO", hbo_wo_ba: "Bachelor", hbo_wo_ma: "Master / PhD" },
+  nativity: { origin_nl: "Netherlands", origin_eu: "Other Europe", origin_out: "Outside Europe" },
 };
 
 /** Largest-remainder rounding of counts into n figures (the pipeline's method, for rows without figures). */
@@ -127,7 +119,7 @@ export function citizensHtml(m, data) {
   if (!data || !data.cities) return `<p class="muted cv-note">The citizen mix is not available.</p>`;
   const row0 = data.cities[c.id];
   if (!row0) {
-    return `<p class="muted cv-note">Census published none of the citizen tables for ${esc(c.name)} in the ${esc(data.vintage || "ACS 1-year")} release (it leaves out small areas), so there are no citizen figures here.</p>`;
+    return `<p class="muted cv-note">CBS published no citizen rows for ${esc(c.name)} in ${esc(data.vintage || "CBS StatLine")}.</p>`;
   }
   const nat = data.national || {};
   const groups = data.groups || {};
@@ -152,7 +144,7 @@ export function citizensHtml(m, data) {
     const head = `<div class="cv-cz-h"><b>${esc(rd.title)}</b><span>${esc(rd.sub)}</span></div>`;
     if (!row) {
       return `<div class="cv-cz-row missing" data-row="${rd.id}">${head}
-        <p class="muted cv-note">Census did not publish this table for ${esc(c.name)} in the ${esc(data.vintage || "ACS 1-year")} release, so this row is left out.</p></div>`;
+        <p class="muted cv-note">CBS did not publish this table for ${esc(c.name)} in ${esc(data.vintage || "CBS StatLine")}.</p></div>`;
     }
     const { keys, n, figs, natFigs } = rowModel(rd, row, nat[rd.id], groups, data.figures || {});
     if (!figs) return `<div class="cv-cz-row missing" data-row="${rd.id}">${head}<p class="muted cv-note">No counts for this row.</p></div>`;
@@ -193,14 +185,14 @@ export function citizensHtml(m, data) {
     ? `<p class="cv-warn">Micropolitan area: the 1-year survey's margins of error are large here, so read these figures as rough.</p>` : "";
   return `
     <div class="cv-cz-top">
-      ${chip(med, usMed, (v) => v.toFixed(1), "median age", "Median age (ACS B01002)")}
-      ${chip(ba, usBa, (v) => pct(v, 0), "have a degree", "Adults 25+ with a bachelor's degree or higher (ACS C15003)")}
-      ${chip(fb, usFb, (v) => pct(v, 0), "born abroad", "Residents born in another country (ACS B05002)")}
+      ${chip(med, usMed, (v) => v.toFixed(1), "median age", "Median age")}
+      ${chip(ba, usBa, (v) => pct(v, 0), "HBO / WO degree", "Residents aged 15–74 with HBO or university degree (CBS 85525NED)")}
+      ${chip(fb, usFb, (v) => pct(v, 0), "origin outside Europe", "Residents in CBS origin group Buiten Europa (CBS 70072ned)")}
     </div>
     ${great}
     ${unreliable}
     <div class="cv-cz${row0.reliable === false ? " unreliable" : ""}">${rows}</div>
-    <p class="cv-note">${esc(data.vintage || "ACS 1-year")}, tables C24010, B01001, C08301, C15003 and B05002. Figures are rounded (largest remainder) so each row adds up; hover or tap a figure for its share. ▲▼ = at least 1.5× or at most 0.67× the national share. Commute counts workers, not all residents.</p>`;
+    <p class="cv-note">${esc(data.vintage || "CBS StatLine")}: tables 70072ned (age &amp; origin), 86277NED (occupations), 85525NED (education) and ODiN 84710NED (provincial travel modes). Figures are largest-remainder rounded; ▲▼ = ≥ 1.5× or ≤ 0.67× the Dutch share.</p>`;
 }
 
 /** Paint the figure canvases and wire the read-outs. */

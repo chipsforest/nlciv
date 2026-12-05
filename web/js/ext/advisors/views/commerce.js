@@ -28,235 +28,66 @@ export async function mount(ctx) {
   let zoneOfCity = null;
 
   // --- headline -------------------------------------------------------------------------------------------------
-  const nm = trade?.national_musd || {};
+  const nkt = trade?.national_kt || {};
   const topPort = infra?.ports?.[0], topAir = infra?.airports?.[0];
-  const notFetched = "data not fetched yet"; // ports and airports are empty until the CBS transport tables are fetched
+  const notFetched = "data not fetched yet";
   el.insertAdjacentHTML("beforeend", tiles([
-    ...(trade ? [{ label: "Domestic freight", value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: `${esc(trade.vintage || "")} · by value` }] : []),
+    ...(fin(nkt.domestic_kt) ? [{ label: "Domestic road freight", value: `${count3(nkt.domestic_kt * 1000)} t`, sub: `CBS 83082NED ${trade.year ?? ""} · NL` }] : []),
+    ...(fin(nkt.export_kt) ? [{ label: "Road exports + imports", value: `${count3((nkt.export_kt + (nkt.import_kt || 0)) * 1000)} t`, sub: `export ${count3(nkt.export_kt * 1000)} t · import ${count3((nkt.import_kt || 0) * 1000)} t` }] : []),
     { label: "Busiest port", value: topPort && fin(topPort.tons) ? `${count3(topPort.tons)} t` : "–", sub: topPort ? topPort.name : notFetched },
     { label: "Busiest airport", value: topAir && fin(topAir.enplanements) ? count3(topAir.enplanements) : "–", sub: topAir ? `${topAir.id} passengers ${topAir.year ?? ""}` : notFetched },
-  ]) + (trade ? `<p class="adv-callout">Freight values are model estimates (${esc(trade.vintage || "trade.json")}) in current prices: what moves between places, not what each place produces. Imports ${money(nm.import * MUSD)} and exports ${money(nm.export * MUSD)} are counted separately.</p>` : ""));
+  ]));
 
-  // --- trade routes ---------------------------------------------------------------------------------------------
-  let routes = [], zoneById = new Map(), routeCells = new Map(), overlayOff = null;
-  const st = { mode: null, zone: null, route: null };
-  let routeBars = null, zTable = null;
-  const rDetail = mk("div", "adv-detail");
-  if (trade) {
-    zoneById = new Map((trade.zones || []).map((z) => [z.id, z]));
-    const modeName = new Map((trade.modes || []).map((m) => [m.id, m.name]));
-    const comm = trade.commodities || {};
-    const zName = (id) => zoneById.get(id)?.short || zoneById.get(id)?.name || id;
-    routes = (trade.routes || []).map((r) => {
-      const pts = (r.path || []).filter((c) => c >= 0 && c < grid.size).map((c) => [grid.cx(c), grid.cy(c)]);
-      return { ...r, key: `${r.a}-${r.b}`, label: `${zName(r.a)} ⇄ ${zName(r.b)}`, pts, path2d: smoothPath(pts) };
+  // --- provincial road freight (CBS 83082NED) -------------------------------------------------------------------
+  let zTable = null;
+  if (trade && (trade.provincial || []).length) {
+    const provs = trade.provincial;
+    const stateRow = new Map((data.levels.states?.rows || []).map((r) => [r.key, r]));
+    const fBody = section(el, {
+      title: "Provincial road freight",
+      kicker: esc(trade.vintage || ""),
+      note: `${esc(trade.rule || "")}`,
     });
-    routes.forEach((r) => { for (const c of r.path || []) { if (!routeCells.has(c)) routeCells.set(c, []); routeCells.get(c).push(r); } });
-    for (const list of routeCells.values()) list.sort((a, b) => b.value_musd - a.value_musd);
-    const vMax = Math.max(1, ...routes.map((r) => r.value_musd));
-
-    const rBody = section(el, { title: "Trade routes", kicker: esc(trade.vintage || ""), note: `${esc(trade.rule || "")}` });
-    // Mode mix of the routes, value-weighted.
-    const modeTot = {};
-    for (const r of routes) for (const [m, s] of Object.entries(r.modes || {})) modeTot[m] = (modeTot[m] || 0) + (s || 0) * r.value_musd;
-    const modeParts = (trade.modes || []).map((m) => ({ key: m.id, label: m.name, value: modeTot[m.id] || 0, color: MODE_COLOR[m.id] || "#999", text: money((modeTot[m.id] || 0) * MUSD) })).filter((p) => p.value > 0);
-    rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">How the ${routes.length} routes' freight moves (by value)</h4>`);
-    const modeBar = shareBar(rBody, {
-      parts: modeParts,
-      onHover: (p) => { api.modeHot = p ? p.key : null; redraw(); },
-      onClick: (p) => setMode(st.mode === p.key ? null : p.key),
-    });
-    const fRow = mk("div", "adv-row adv-filterbar");
-    rBody.appendChild(fRow);
-    fRow.addEventListener("click", (e) => {
-      if (e.target.closest("[data-clear-mode]")) setMode(null);
-      if (e.target.closest("[data-clear-zone]")) setZone(null);
-    });
-    const rHost = mk("div");
-    rBody.appendChild(rHost);
-    rBody.appendChild(rDetail);
-    rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(trade.path_note || "")} Line width follows value; colour, the main mode (pipeline dashed).</p>${swatchLegend((trade.modes || []).filter((m) => modeTot[m.id] > 0).map((m) => ({ label: m.name, color: MODE_COLOR[m.id] })))}`);
-
-    const routeHighlight = (r) => {
-      const za = zoneById.get(r.a), zb = zoneById.get(r.b);
-      const cells = new Set();
-      const cities = new Set();
-      for (const z of [za, zb]) {
-        if (z?.anchor?.city) cities.add(z.anchor.city);
-        for (const id of z?.cities || []) for (const c of metros.byKey.get(id)?.ref.footprint || []) cells.add(c);
-      }
-      return { cells, cities, label: r.label };
+    const FK = [
+      { key: "within_kt", label: "Within province", color: "#8fcbb8" },
+      { key: "outbound_kt", label: "Domestic out", color: "#4f9ad6" },
+      { key: "inbound_kt", label: "Domestic in", color: "#7cc29a" },
+      { key: "export_kt", label: "Export", color: "#d9a457" },
+      { key: "import_kt", label: "Import", color: "#b0703e" },
+    ];
+    const provHover = (p) => {
+      const sr = p ? stateRow.get(p.abbr) : null;
+      link.hover(sr ? { states: new Set([sr.ref]), label: p.name } : null);
     };
-    const visibleRoutes = () => routes.filter((r) => (!st.mode || r.top_mode === st.mode) && (!st.zone || r.a === st.zone || r.b === st.zone));
-    const drawRoutes = () => {
-      const vis = visibleRoutes();
-      rHost.innerHTML = "";
-      routeBars = barList(rHost, {
-        rank: !st.mode && !st.zone, ariaLabel: "Largest freight routes", max: vMax,
-        rows: vis.map((r) => ({
-          key: r.key, label: r.label, value: r.value_musd, text: money(r.value_musd * MUSD), color: MODE_COLOR[r.top_mode],
-          sub: `${modeName.get(r.top_mode) || r.top_mode} · ${comm[r.top_commodity] || "–"}`, full: `#${r.rank} ${zoneById.get(r.a)?.name || r.a} ⇄ ${zoneById.get(r.b)?.name || r.b}`,
-        })),
-        selected: st.route?.key,
-        onHover: (row) => {
-          const r = row ? routes.find((x) => x.key === row.key) : null;
-          setHotRoute(r);
-          link.hover(r ? routeHighlight(r) : null);
-        },
-        onClick: (row) => selectRoute(routes.find((x) => x.key === row.key)),
-      });
-      fRow.innerHTML = (st.mode ? `<span class="adv-fchip">Mode: <b>${esc(modeName.get(st.mode) || st.mode)}</b><button type="button" data-clear-mode aria-label="Clear the mode filter">✕</button></span>` : "")
-        + (st.zone ? `<span class="adv-fchip">Zone: <b>${esc(zName(st.zone))}</b> · ${vis.length} routes<button type="button" data-clear-zone aria-label="Clear the zone filter">✕</button></span>` : "");
-      if (!vis.length) rHost.innerHTML = `<p class="adv-empty">None of the ${routes.length} largest routes${st.zone ? " touches this zone" : ""}${st.mode ? " goes mainly by this mode" : ""}.</p>`;
-      modeBar.setSelected(st.mode);
-      redraw();
-    };
-    function setMode(m) { st.mode = m; drawRoutes(); }
-    function setZone(id) {
-      st.zone = id;
-      drawRoutes();
-      zTable?.setSelected(id ? new Set([id]) : null);
-      const z = id ? zoneById.get(id) : null;
-      if (z) {
-        const h = zoneHighlight(z);
-        link.base({ ...h, dimOthers: true }, { frame: true });
-      } else link.base(null);
-      drawZoneDetail();
-    }
-    function selectRoute(r) {
-      st.route = st.route === r ? null : r;
-      routeBars?.setSelected(st.route?.key ?? null);
-      drawRouteDetail();
-      redraw();
-      if (st.route) frameRoute(st.route);
-    }
-    function frameRoute(r) {
-      if (!r.pts.length) return;
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const [x, y] of r.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const R = grid.R * 3;
-      frameBox(app, { x0: x0 - R, y0: y0 - R, x1: x1 + R, y1: y1 + R }, { pad: 40, maxScale: 2.6 });
-    }
-    function drawRouteDetail() {
-      const r = st.route;
-      if (!r) { rDetail.innerHTML = ""; return; }
-      const parts = Object.entries(r.modes || {}).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
-      rDetail.innerHTML = `<div class="adv-card-detail">
-        <h4 class="adv-h4">#${r.rank} ${esc(zoneById.get(r.a)?.name || r.a)} ⇄ ${esc(zoneById.get(r.b)?.name || r.b)}</h4>
-        ${tiles([
-          { label: "Value", value: money(r.value_musd * MUSD), sub: "both directions" },
-          { label: "Weight", value: `${count3(r.tons_k * 1000)} t`, sub: esc(trade.units?.tons_k || "thousand tons in the file") },
-          { label: "Distance", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} ton-miles` },
-        ])}
-        <p class="adv-note"><b>By mode:</b> ${parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ")}. <b>Largest commodity:</b> ${esc(comm[r.top_commodity] || "–")} (among each zone pair's top five).</p>
-        <button type="button" class="adv-mini" data-unpin>Close</button></div>`;
-      rDetail.querySelector("[data-unpin]").addEventListener("click", () => selectRoute(st.route));
-    }
-
-    // Zones table.
-    const zBody = section(el, {
-      title: "Freight zones",
-      note: "Value of freight that starts or ends in each zone (domestic), plus its trade with other countries. Hover to outline a zone's cities; click to see its routes and partners.",
+    const fBars = stackedBars(fBody, {
+      rows: provs.map((p) => ({
+        key: p.abbr, label: p.name, sub: p.abbr,
+        parts: { within_kt: p.within_kt, outbound_kt: p.outbound_kt, inbound_kt: p.inbound_kt, export_kt: p.export_kt, import_kt: p.import_kt },
+        total: p.total_kt, text: `${count3((p.total_kt || 0) * 1000)} t`,
+      })),
+      keys: FK, fmt: (x) => `${count3(x * 1000)} t`, ariaLabel: "Road freight by province (tonnes)",
+      onHover: (x) => { provHover(x ? provs.find((p) => p.abbr === x.row.key) : null); zTable?.setHot(x?.row?.key ?? null, false); },
+      onClick: (x) => { const sr = stateRow.get(x.row.key); if (sr) data.levels.states.focus(sr); },
     });
-    const zoneHighlight = (z) => {
-      const cells = new Set();
-      for (const id of z.cities || []) for (const c of metros.byKey.get(id)?.ref.footprint || []) cells.add(c);
-      if (!cells.size && z.anchor?.cell != null) cells.add(z.anchor.cell);
-      return { cells, cities: z.anchor?.city ? new Set([z.anchor.city]) : undefined, label: z.name };
-    };
-    const zones = (trade.zones || []).map((z) => ({ ...z, key: z.id }));
+    fBody.insertAdjacentHTML("beforeend", swatchLegend(FK));
+
+    const zBody = section(el, { title: "Freight balance by province", open: false });
     zTable = createTable(zBody, {
-      caption: "Freight zones", rank: true, maxHeight: 260, search: "Search zones",
-      searchText: (z) => `${z.name} ${(z.states || []).join(" ")}`,
+      caption: "Provincial road freight (tonnes)", rank: true, maxHeight: 280,
+      rows: provs.map((p) => ({ ...p, key: p.abbr })),
       columns: [
-        { key: "name", label: "Zone", align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(z.short || z.name)} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => z.name },
-        { key: "within", label: "Within", value: (z) => z.totals_musd?.within, text: (z) => money((z.totals_musd?.within ?? NaN) * MUSD), title: "Freight that starts and ends inside the zone" },
-        { key: "other", label: "To & from zones", short: "To & from other zones", value: (z) => z.totals_musd?.other_zones, text: (z) => money((z.totals_musd?.other_zones ?? NaN) * MUSD), bar: { max: Math.max(...zones.map((z) => z.totals_musd?.other_zones || 0), 1), color: "rgba(47,164,184,.3)" } },
-        { key: "foreign", label: "Imports + exports", short: "Foreign trade", value: (z) => (z.totals_musd ? (z.totals_musd.import || 0) + (z.totals_musd.export || 0) : null), text: (z) => (z.totals_musd ? money(((z.totals_musd.import || 0) + (z.totals_musd.export || 0)) * MUSD) : "–"), hideBelow: 380 },
+        { key: "name", label: "Province", align: "l", value: (p) => p.name, html: (p) => `${esc(p.name)} <span class="sub">${esc(p.abbr)}</span>` },
+        { key: "loaded", label: "Loaded", value: (p) => p.loaded_kt, text: (p) => `${count3((p.loaded_kt || 0) * 1000)} t` },
+        { key: "unloaded", label: "Unloaded", value: (p) => p.unloaded_kt, text: (p) => `${count3((p.unloaded_kt || 0) * 1000)} t` },
+        { key: "export", label: "Export", value: (p) => p.export_kt, text: (p) => `${count3((p.export_kt || 0) * 1000)} t` },
+        { key: "import", label: "Import", value: (p) => p.import_kt, text: (p) => `${count3((p.import_kt || 0) * 1000)} t`, hideBelow: 380 },
       ],
-      rows: zones, sort: { key: "other", dir: "desc" },
-      onHover: (z) => link.hover(z ? zoneHighlight(z) : null),
-      onClick: (z) => setZone(st.zone === z.id ? null : z.id),
+      sort: { key: "loaded", dir: "desc" },
+      onHover: (p) => { provHover(p); fBars?.setHot(p?.abbr ?? null); },
+      onClick: (p) => { const sr = stateRow.get(p.abbr); if (sr) data.levels.states.focus(sr); },
     });
-    const zDetail = mk("div", "adv-detail");
-    zBody.appendChild(zDetail);
-    function drawZoneDetail() {
-      const z = st.zone ? zoneById.get(st.zone) : null;
-      if (!z) { zDetail.innerHTML = ""; return; }
-      zDetail.innerHTML = `<div class="adv-card-detail"><h4 class="adv-h4">${esc(z.name)}</h4>
-        <p class="adv-note">${z.kind === "rest_of_state" ? "The rest of the state outside its FAF metro zones. " : ""}${int(z.counties)} counties on the map · cities: ${(z.cities || []).slice(0, 6).map((id) => esc(metros.byKey.get(id)?.name || id)).join(", ") || "none on the map"}${(z.cities || []).length > 6 ? "…" : ""}</p>
-        <h4 class="adv-h4">Top partners (any state)</h4><div class="adv-zp"></div></div>`;
-      barList(zDetail.querySelector(".adv-zp"), {
-        compact: true, ariaLabel: "Top partner zones",
-        rows: (z.partners || []).map(([id, v, m]) => ({ key: id, label: zoneById.get(id)?.name || `Zone ${id} (off the map)`, value: v, text: money(v * MUSD), sub: modeName.get(m) || m, color: MODE_COLOR[m] })),
-        onHover: (row) => { const pz = row ? zoneById.get(row.key) : null; link.hover(pz ? zoneHighlight(pz) : null); },
-        onClick: (row) => { if (zoneById.has(row.key)) setZone(row.key); },
-      });
-    }
-
-    // The routes overlay: all visible routes (unless the map-art layer already draws them), the hovered one on top.
-    const tradeLayerOn = () => {
-      try { return (app.staticLayers?.() || []).some((l) => /trade/i.test(l.id) && (typeof l.visible !== "function" || l.visible())); } catch { return false; }
-    };
-    const overlay = {
-      id: "adv-commerce-routes", z: 18, space: "world",
-      draw(ctx2, cam) {
-        const s = cam.scale;
-        ctx2.save();
-        ctx2.lineCap = "round";
-        ctx2.lineJoin = "round";
-        const vis = visibleRoutes();
-        const hot = api.hotRoute || st.route;
-        if (!tradeLayerOn()) {
-          for (const r of vis) {
-            if (r === hot) continue;
-            const wpx = 1.2 + 4.5 * Math.sqrt(r.value_musd / vMax);
-            const faded = api.modeHot && r.top_mode !== api.modeHot;
-            ctx2.setLineDash(r.top_mode === "pipeline" ? [6 / s, 4 / s] : []);
-            ctx2.strokeStyle = "rgba(10,8,4,.55)";
-            ctx2.lineWidth = (wpx + 2) / s;
-            if (!faded) ctx2.stroke(r.path2d);
-            ctx2.strokeStyle = withAlpha(MODE_COLOR[r.top_mode] || "#999", faded ? 0.18 : 0.85);
-            ctx2.lineWidth = wpx / s;
-            ctx2.stroke(r.path2d);
-          }
-        }
-        if (hot) {
-          ctx2.setLineDash([]);
-          const wpx = 2.5 + 5 * Math.sqrt(hot.value_musd / vMax);
-          ctx2.strokeStyle = "rgba(10,8,4,.9)";
-          ctx2.lineWidth = (wpx + 4) / s;
-          ctx2.stroke(hot.path2d);
-          ctx2.strokeStyle = "#ffd36a";
-          ctx2.lineWidth = wpx / s;
-          ctx2.stroke(hot.path2d);
-          for (const p of [hot.pts[0], hot.pts[hot.pts.length - 1]]) {
-            if (!p) continue;
-            ctx2.beginPath();
-            ctx2.arc(p[0], p[1], 5 / s, 0, Math.PI * 2);
-            ctx2.fillStyle = "#fff3c4";
-            ctx2.fill();
-            ctx2.strokeStyle = "rgba(10,8,4,.9)";
-            ctx2.lineWidth = 1.5 / s;
-            ctx2.stroke();
-          }
-        }
-        ctx2.restore();
-      },
-    };
-    overlayOff = app.registerOverlay(overlay);
-    ctx.cleanup(() => overlayOff?.());
-    function setHotRoute(r) {
-      if (api.hotRoute === r) return;
-      api.hotRoute = r || null;
-      redraw();
-    }
-    api.setHotRoute = setHotRoute;
-    api.selectRoute = selectRoute;
-    api.drawRoutes = drawRoutes;
-    drawRoutes();
+    ctx.cleanup(() => zTable?.destroy());
   }
-  function redraw() { app.requestDraw(); }
 
   // --- ports and airports -----------------------------------------------------------------------------------------
   let portBars = null, airBars = null, portBubbles = null, airBubbles = null;
@@ -375,8 +206,7 @@ export async function mount(ctx) {
   const caveats = [];
   if (trade) {
     caveats.push(
-      `Freight values are model estimates (${esc(trade.vintage || "trade.json")}); a route between two cities stands for everything moving between their regions.`,
-      "The drawn line follows mapped roads as a drawing aid; the statistics give where freight starts and ends, not its route.",
+      `Road freight volumes are CBS 83082NED totals (${esc(trade.vintage || "trade.json")}) in metric tonnes loaded/unloaded per province. CBS does not publish a province-to-province flow matrix, so no interprovincial route lines are drawn.`,
     );
   }
   if (infra) {
@@ -386,56 +216,21 @@ export async function mount(ctx) {
     } else {
       caveats.push("Ports and airports are not shown: the CBS transport tables (source cbs_transport) have not been fetched yet.");
     }
-    caveats.push("Roads and rails are map art from Kadaster BRT TOP250NL, not statistics: the data says how a line is used, not how busy it is.");
+    caveats.push("Roads and rails are map art from Kadaster BRT TOP250NL, not traffic counts.");
   }
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, [...(trade?.sources || []), ...(infra?.sources || [])], caveats));
 
   return {
     onMapHover(h) {
-      if (!routes.length) return;
-      const list = h.cell >= 0 ? (routeCells.get(h.cell) || []).filter((r) => (!st.mode || r.top_mode === st.mode) && (!st.zone || r.a === st.zone || r.b === st.zone)) : [];
-      const fromLayer = h.item?.kind === "route" ? routes.find((x) => x.a === h.item.data?.route?.a && x.b === h.item.data?.route?.b) : null;
-      const r = fromLayer || list[0] || null;
       if (h.item?.kind === "port") portBars?.setHot(`p${h.item.data?.id}`);
       if (h.item?.kind === "airport") airBars?.setHot(`a${h.item.data?.id}`);
-      routeBars?.setHot(r ? r.key : null);
-      // Only light the route up from the map when no circle is under the pointer (those have their own hover).
-      api.setHotRoute?.(r);
-      const z = h.cell >= 0 ? zoneOfCell(h.cell) : null;
-      zTable?.setHot(z, false);
+      const sr = h.cell >= 0 ? data.levels.states?.rowAtCell(h.cell) : null;
+      zTable?.setHot(sr?.key ?? null, false);
     },
     onMapClick(ev) {
       if (ev.item?.kind === "port" || ev.item?.kind === "airport") { flyTo(ev.item.data); return true; }
-      const list = ev.item?.kind === "route" ? routes.filter((x) => x.a === ev.item.data?.route?.a && x.b === ev.item.data?.route?.b) : ev.cell >= 0 ? routeCells.get(ev.cell) || [] : [];
-      const r = list.find((x) => (!st.mode || x.top_mode === st.mode) && (!st.zone || x.a === st.zone || x.b === st.zone));
-      if (r && !ev.city) { api.selectRoute(r); return true; }
       return false;
     },
-    onEscape() {
-      if (st.route) { api.selectRoute(st.route); return true; }
-      if (st.zone || st.mode) { st.zone = null; st.mode = null; link.base(null); api.drawRoutes?.(); zTable?.setSelected(null); return true; }
-      return false;
-    },
+    onEscape() { return false; },
   };
-
-  function zoneOfCell(cell) {
-    if (!zoneOfCity) { zoneOfCity = new Map(); for (const z of zoneById.values()) for (const id of z.cities || []) zoneOfCity.set(id, z.id); }
-    const m = metros.rowAtCell(cell);
-    return m ? zoneOfCity.get(m.key) ?? null : null;
-  }
-}
-
-/** A smooth Path2D through hex-centre points (quadratic curves through the midpoints), in km. */
-function smoothPath(pts) {
-  const p = new Path2D();
-  if (!pts.length) return p;
-  p.moveTo(pts[0][0], pts[0][1]);
-  if (pts.length === 2) { p.lineTo(pts[1][0], pts[1][1]); return p; }
-  for (let i = 1; i < pts.length - 1; i++) {
-    const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
-    p.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
-  }
-  const l = pts[pts.length - 1];
-  p.lineTo(l[0], l[1]);
-  return p;
 }

@@ -108,55 +108,47 @@ Work in progress, but the map runs (see [Run it on your computer](#run-it-on-you
 
 - **The map:** 62 × 82 hexes of 3 km on the Dutch RD New projection, with the 12 provinces, 342 municipalities,
   rivers, AHN elevation and land cover.
-- **Cities:** 56 of them (every municipality with at least 75,000 residents, plus the largest municipality of any
-  province that has none), province panels and the national top bar with population and food.
-- **Lenses and tables:** 14 lenses built from CBS columns (density, growth, age, origin, home value, housing tenure,
-  farmland, land cover) and a table of the 342 municipalities in the Explorer.
-- **Roads and rail:** motorways, main roads and railways from TOP250NL.
-- **Advisors:** People, Prosperity & Housing, Land and the Explorer show real data.
-
-**Downloaded, but not yet used by the app.** All sources fetch and process (see Known gaps for the exception), but the
-builders that would use them are not ported yet and still read US data:
-
-- The Production, Gold, Science and Culture yields (they show "–"), income and jobs figures, districts and citizens
-  in the City View, wonders, gas and energy resources, earthquakes, ports and airports on the map, and the income and
-  health lenses. The Economy, Knowledge, Culture and Energy advisors say "not loaded yet" until then.
-- Trade routes are not ported. There is no Dutch equivalent of the US military data, so that advisor was removed.
+- **Cities & Provinces:** 56 cities (every municipality with at least 75,000 residents, plus Lelystad for Flevoland)
+  and 12 provinces with yields filled from CBS Regional Accounts 2023 (GDP) and CBS 83582NED SBI 2008 employee jobs
+  (2025): Food (agriculture), Production (manufacturing & construction), Gold (GDP), Science (ICT & R&D), Culture
+  (culture, recreation & hospitality), plus household income, unemployment, poverty and education.
+- **Lenses and tables:** 24 lenses in 7 groups (people, income, poverty, unemployment, home value, degrees, tech jobs,
+  tenure, RIVM health & mental distress, CBS religion, KNMI earthquakes, farmland, land cover) and a 342-municipality ×
+  33-column table in the Explorer.
+- **Infrastructure, Wonders, Resources, Districts, Citizens & Hazards:** TOP250NL roads & rail, 4 seaports & 5
+  airports, 12 provincial road-freight zones (CBS 83082NED), 42 wonders (22 National Parks, 6 Ramsar wetlands, 14
+  research universities), 178 energy/subsurface sites (power plants, RIVM wind clusters, Greenspread solar potential,
+  NLOG oil/gas fields), city citizen mixes and SBI 2008 industry districts, and 1,164 KNMI earthquakes (M ≥ 1.0).
+- **Advisors:** All 9 advisors (Economy, Prosperity & Housing, Commerce, Energy & Resources, People, Knowledge, Culture,
+  Land, and Explorer) render live Dutch public data.
 
 **Known gaps**
 
-- **`rvo_energy`:** the wind turbine and solar park files at `data.rivm.nl` cannot be fetched on Windows, because the
-  server's certificate chain ends in a root certificate (HARICA) that Windows does not have installed. Certificate
-  checks are not disabled. The CBS renewable-energy figures do download.
+- **`etopo` (NOAA):** `coastwatch.pfeg.noaa.gov` may time out on some networks; `_world.json` bathymetry falls back to existing bathymetry when missing, and there is no Dutch military dataset (the Military advisor stays omitted).
 - **Land cover is partly inferred.** TOP250NL only provides forest, sand and "other" terrain, so farmland is the
   leftover class and built-up land is a proxy from road and rail density.
 - **The coast is coarse at 3 km hexes** (the Oosterschelde, the Wadden islands).
-- **Some positions are typed into the source modules and unverified:** ports, airports, universities and power
-  plants.
-- **Some texts still describe US sources.** They are listed in [docs/PORTING_TODO.md](docs/PORTING_TODO.md).
 - **No live site and no screenshots of the Dutch map yet.** The images in `docs/images/` and `web/og-image.png` are
   the upstream US screenshots.
-- **Tests:** `uv run python -m unittest discover -s tests` (271 tests pass at the time of writing).
+- **Tests:** `uv run python -m unittest discover -s tests`.
 
 ## What's in it
 
-These are the features of the renderer and app, inherited from usaciv. The Dutch data behind each one is still being
-connected (see [Status](#status)).
+These are the features of the renderer and app, built on usaciv and wired to Dutch public data:
 
 - **The map.** Painted hex terrain with forests, farmland, hills, marsh and suburbs. Coasts and lakes are smoothed.
   There are rivers and province colours. Cities grow from villages into skylines across several hexes. All art is
   drawn in code.
 - **Yields.** The top bar and the city banners show Food, Production, Gold, Science and Culture. Gold is gross value
-  added; the others are job counts by industry. Today only Food is filled (agricultural land); the rest show "–" until
-  those builders are ported. Click a yield for a report with leaderboards.
-- **Tile improvements.** Motorways and major roads, railways, ports and airports. Turn them on and off from the
+  added (province/COROP/national); the others are employee job counts by SBI 2008 sector. Click a yield for a report
+  with leaderboards.
+- **Tile improvements.** Motorways and major roads, railways, seaports and airports. Turn them on and off from the
   **Map** menu.
 - **Military.** Not available: there is no Dutch equivalent of the US data, so this feature was removed.
-- **Wonders.** Planned: landmarks chosen by a published rule, such as national parks and research universities.
-- **Trade routes.** Planned: the largest freight flows drawn as caravan arcs.
-- **Lenses.** Colour every municipality by density, growth, age, origin, home value, tenure, farmland and land cover.
-  Income, education and health lenses are planned. The legend is a histogram you can brush, and it states the
-  caveats.
+- **Wonders.** 22 Dutch National Parks, 6 major Ramsar wetlands, and 14 funded research universities.
+- **Freight.** Provincial road freight loaded/unloaded (CBS 83082NED, metric tonnes) and seaport/airport totals.
+- **Lenses.** 24 map overlays across demographics, income, poverty, unemployment, degrees, health, faith, earthquakes,
+  housing, farming, and land cover. The legend is a histogram you can brush, and it states the caveats.
 - **City View.** Click a city:
   - Its **citizens** appear as rows of little figures by occupation, age, commute, education and origin.
   - Its **districts** come from real industry specialisation and get a city-type badge.

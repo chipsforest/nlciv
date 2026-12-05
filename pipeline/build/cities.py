@@ -23,10 +23,14 @@ from pathlib import Path
 
 from ..core.geo import MapProjection
 from ..core.hexgrid import HexGrid
+from ..core.paths import INTERIM
 from ..core.store import load_interim, load_interim_payload, write_web
-from .profile import NATION, YIELD_CAVEAT, YIELD_KEYS, YIELDS, Regional
+from .profile import ECON_CAVEAT, ECON_YIELDS, INDUSTRY_LABELS, NATION, YIELD_CAVEAT, YIELD_KEYS, YIELDS, Regional
 
-REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"]
+CBS_ECONOMY = "cbs_economy"
+REQUIRES = ["_world", "pdok_boundaries", "cbs_regional"] + (
+    [CBS_ECONOMY] if (INTERIM / f"{CBS_ECONOMY}.json").exists() else []
+)
 PRODUCES = ["cities.json", "nation.json"]
 
 MIN_POPULATION = 75_000
@@ -163,8 +167,10 @@ def add_ranks(cities: list[dict]) -> None:
         c["peers"] = [cities[j]["id"] for _, j in near[:PEERS]]
 
 
-def yield_definitions() -> list[dict]:
-    """YIELDS as written to nation.json: `industries` is an input of the US version and is left out."""
+def yield_definitions(has_econ: bool = False) -> list[dict]:
+    """YIELDS as written to nation.json."""
+    if has_econ:
+        return [dict(y) for y in ECON_YIELDS]
     return [{k: v for k, v in y.items() if k != "industries"} for y in YIELDS]
 
 
@@ -172,7 +178,10 @@ def build() -> None:
     world = load_interim("_world")
     bounds = load_interim("pdok_boundaries")
     payload = load_interim_payload("cbs_regional")
-    reg = Regional(payload["data"])
+    econ_path = INTERIM / f"{CBS_ECONOMY}.json"
+    econ_payload = load_interim_payload(CBS_ECONOMY) if econ_path.exists() else None
+    econ_data = econ_payload["data"] if econ_payload else None
+    reg = Regional(payload["data"], econ=econ_data)
     proj = MapProjection(**world["projection"])
     grid = HexGrid(**world["grid"])
     owner, county = world["owner"], world["county"]
@@ -259,17 +268,18 @@ def build() -> None:
     by_rule: dict[str, int] = {}
     for c in cities:
         by_rule[c["selected_by"]] = by_rule.get(c["selected_by"], 0) + 1
+    has_econ = econ_data is not None
     write_web("cities.json", cities)
     write_web(
         "nation.json",
         {
             "vintage": payload.get("vintage") or f"CBS StatLine ({reg.end})",
             "year": reg.end,
-            "gdp_vintage": None,
+            "gdp_vintage": econ_payload.get("vintage") if econ_payload else None,
             "nation": nation,
-            "yields": yield_definitions(),
-            "industries": {},
-            "gdp_industries": {},
+            "yields": yield_definitions(has_econ=has_econ),
+            "industries": dict(INDUSTRY_LABELS) if has_econ else {},
+            "gdp_industries": dict(INDUSTRY_LABELS) if has_econ else {},
             "cities": {
                 "rule": CITY_RULE,
                 "min_population": MIN_POPULATION,
@@ -278,7 +288,7 @@ def build() -> None:
                 "by_rule": by_rule,
                 "capital": CAPITAL,
             },
-            "caveats": [YIELD_CAVEAT],
+            "caveats": [ECON_CAVEAT if has_econ else YIELD_CAVEAT],
         },
     )
 
@@ -318,10 +328,13 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
         missing = [p for p in provs if not any(p in c.get("states", []) for c in cities)]
         out.append(("FAIL", f"provinces without a city: {missing}") if missing else ("PASS", f"every one of the {len(provs)} provinces has a city"))
     zero = _zero_yields(cities)
-    if zero:
+    food_unit = next((y.get("unit") for y in (nation.get("yields") or []) if y.get("key") == "food"), None) if isinstance(nation, dict) else None
+    if zero and not (food_unit == "workers" and set(zero) == {"food"}):
         out.append(("WARN", f"yields exactly 0 (a stand-in for unknown?): {zero}"))
+    elif zero:
+        out.append(("NOTE", f"cities with 0 published employee jobs in agriculture (< 50 jobs rounded to 0): {zero['food']}"))
     filled = {k: sum(1 for c in cities if c["yields"].get(k) is not None) for k in YIELD_KEYS}
-    out.append(("NOTE", f"cities with a yield value (of {len(cities)}): {filled}; the rest are null (tables not loaded)"))
+    out.append(("NOTE", f"cities with a yield value (of {len(cities)}): {filled}"))
     return out
 
 

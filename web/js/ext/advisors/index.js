@@ -17,14 +17,14 @@ import { esc, el } from "./core/util.js";
 import { icon } from "../../ui/icon.js";
 
 export const ADVISORS = [
-  { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", pending: true, blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
-  { id: "economy", name: "Economy", role: "Treasurer", color: "#c9a43a", dark: "#3a2c08", pending: true, blurb: "Who makes what: GDP by industry and the cities that lead it.", load: () => import("./views/economy.js") },
+  { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
+  { id: "economy", name: "Economy", role: "Treasurer", color: "#c9a43a", dark: "#3a2c08", blurb: "Who makes what: GDP by industry and the cities that lead it.", load: () => import("./views/economy.js") },
   { id: "people", name: "People", role: "Keeper of the Register", color: "#c46a4f", dark: "#3a140c", blurb: "Where people live, where they are moving, how old and how new.", load: () => import("./views/people.js") },
-  { id: "prosperity", name: "Prosperity & Housing", role: "Steward of the Hearth", color: "#3f9c82", dark: "#082a22", blurb: "What a home is worth, who owns and who rents.", load: () => import("./views/prosperity.js") },
-  { id: "knowledge", name: "Knowledge", role: "Royal Scholar", color: "#4a86d6", dark: "#0a1c3a", pending: true, blurb: "Degrees, universities and the science workforce.", load: () => import("./views/knowledge.js") },
+  { id: "prosperity", name: "Prosperity & Housing", role: "Steward of the Hearth", color: "#3f9c82", dark: "#082a22", blurb: "Income, unemployment, housing values and who owns vs rents.", load: () => import("./views/prosperity.js") },
+  { id: "knowledge", name: "Knowledge", role: "Royal Scholar", color: "#4a86d6", dark: "#0a1c3a", blurb: "Degrees, universities and the technical workforce.", load: () => import("./views/knowledge.js") },
   { id: "land", name: "Land", role: "Surveyor General", color: "#6e9a3c", dark: "#18280a", blurb: "Forest, farmland, sand and built-up land: what covers the country.", load: () => import("./views/land.js") },
-  { id: "commerce", name: "Commerce", role: "Master of Trade", color: "#2fa4b8", dark: "#062630", blurb: "Freight, seaports and airports: how goods move through the country.", load: () => import("./views/commerce.js") },
-  { id: "culture", name: "Culture", role: "Keeper of Wonders", color: "#c25b9a", dark: "#2e0c22", pending: true, blurb: "Wonders of the land, faith and wellbeing, and the hazards places endure.", load: () => import("./views/culture.js") },
+  { id: "commerce", name: "Commerce", role: "Master of Trade", color: "#2fa4b8", dark: "#062630", blurb: "Provincial freight, seaports and airports: how goods move through the country.", load: () => import("./views/commerce.js") },
+  { id: "culture", name: "Culture", role: "Keeper of Wonders", color: "#c25b9a", dark: "#2e0c22", blurb: "National parks, wetlands, universities, faith, health and earthquakes.", load: () => import("./views/culture.js") },
   { id: "explorer", name: "Explorer", role: "Cartographer", color: "#9a7bc9", dark: "#1e1236", blurb: "Slice and dice every number: any level, any columns, any chart.", load: () => import("./views/explorer.js") },
 ];
 const byId = new Map(ADVISORS.map((a) => [a.id, a]));
@@ -249,7 +249,7 @@ export function install(app) {
       <p>Each advisor opens a dashboard on one part of the country. An advisor whose data is not in this build says so and names the source that will feed it. Hover anything to see it on the map; hover the map to find it in the charts; click to drill in.</p></div></div>
       ${COUNCIL.map((g) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${g.ids.map((id) => byId.get(id)).filter(Boolean).map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
         ${emblem(a, 48)}<span class="t"><span class="r">${esc(a.role)}</span><b>${esc(a.name)}</b><span class="d">${a.pending ? "No data loaded yet. " : ""}${esc(a.blurb)}</span></span></button>`).join("")}</div>`).join("")}
-      <p class="adv-note pad">Figures shown today are public Dutch data from CBS (population, age, origin, WOZ home values, housing, land use) and PDOK and Kadaster (boundaries, elevation, topography), plus NOAA ETOPO1 and Natural Earth for the sea and the neighbouring countries. Regional accounts, jobs, income, education, religion, health, hazards and energy are not loaded yet. Each dashboard lists its sources and caveats at the bottom.</p>`;
+      <p class="adv-note pad">Every dashboard draws from public Dutch data: CBS StatLine (regional key figures, GDP, jobs, household income, education, occupations, transport, renewables, religion), RIVM/GGD Gezondheidsmonitor, RIVM Atlas Leefomgeving &amp; RVO energy, NLOG subsurface fields, KNMI earthquakes, PDOK boundaries/parks/wetlands, Kadaster TOP250NL and DUO higher education. Sources and caveats are listed at the bottom of each dashboard.</p>`;
   }
 
   // --- map → dashboard --------------------------------------------------------------------------------------------

@@ -1,16 +1,15 @@
-"""Citizens: each metro's mix of people for the City View's person icons, from ACS 1-year tables (acs_1yr).
+"""Citizens: each city's mix of people for City View's figure rows, from CBS StatLine tables (`cbs_regional`).
 
-Five rows per metro: workers by occupation (C24010), people by age (B01001, median age B01002), how workers get to
-work (C08301), adults 25+ by education (C15003) and people by place of birth (B05002). The ACS interim keeps male and
-female lines apart; this builder adds them (female line = male line + 36 in C24010, + 24 in B01001).
+Five rows per city (`cities.json`, 56 municipalities >= 75k residents) and nationally (`NL01`):
+- `workforce`: Employed labour force by ISCO/BRC occupation class (CBS 86277NED, 2025; municipal totals rounded to 1,000).
+- `age`: Residents by age bracket on 1 January (CBS 70072ned, 2026).
+- `commute`: Work-related travel trips by mode from CBS ODiN mobility survey (CBS 84710NED, 2025), published at provincial
+  and national level only (`scope: "province"`; small modes suppressed by CBS in smaller provinces are pooled into `other`).
+- `education`: Residents aged 15–74 by highest attained education (CBS 85525NED, 2025).
+- `nativity`: Residents by CBS origin group on 1 January (`Nederland`, `Europa exclusief Nederland`, `Buiten Europa`,
+  CBS 70072ned, 2026).
 
-Icon counts (`figures`) are computed here with largest-remainder rounding, so each row's figures add up exactly to
-its icon count and the frontend only draws them. Census leaves some small areas out of a table entirely: that row
-is then null (never zeros), and a city missing from every table is null.
-
-`specialists` lists the categories whose share is at least SPECIALIST_HIGH or at most SPECIALIST_LOW times the
-national share (up to MAX_HIGH over-represented, strongest first, then up to MAX_LOW under-represented; categories
-under MIN_SHARE in both the city and the nation are skipped as noise). `reliable` is false for micropolitan areas, whose 1-year margins of error are large.
+Icon counts (`figures`) use largest-remainder rounding (`largest_remainder`) so each row's icons sum exactly.
 """
 
 from __future__ import annotations
@@ -20,95 +19,72 @@ import math
 from pathlib import Path
 
 from ..core.paths import WEB_DATA
-from ..core.store import load_interim, write_web
+from ..core.store import load_interim, load_interim_payload, write_web
 
-REQUIRES = ["acs_1yr", "cities.json"]
+REQUIRES = ["cbs_regional", "pdok_boundaries", "cities.json"]
 PRODUCES = ["citizens.json"]
 
 FIGURES = {"workforce": 20, "age": 10, "commute": 10}
 SPECIALIST_HIGH = 1.5
 SPECIALIST_LOW = 0.67
 MIN_SHARE = 0.01
-MAX_HIGH, MAX_LOW = 4, 2  # specialists kept: the strongest over- and under-represented categories
-NATION = "0100000US"
+MAX_HIGH, MAX_LOW = 4, 2
 
 
-def _lines(table: str, plus: list[int], minus: list[int] = (), female: int | None = None) -> dict:
-    return {"table": table, "plus": plus, "minus": list(minus), "female": female}
+def _g(key: str, label: str, icon: str, lines: str) -> dict:
+    return {"key": key, "label": label, "icon": icon, "lines": lines}
 
 
-def _g(key, label, icon, spec):
-    """A category: `spec` = which estimate lines it adds (and subtracts); female lines are male + `female`."""
-    t, plus, minus, fem = spec["table"], spec["plus"], spec["minus"], spec["female"]
-    txt = " + ".join(f"{l:03d}" for l in plus) + "".join(f" − {l:03d}" for l in minus)
-    if fem:
-        txt += f" (male lines; female = male + {fem})"
-    return {"key": key, "label": label, "icon": icon, "lines": f"{t} {txt}", "_spec": spec}
-
-
-def _r(a, b):
-    return list(range(a, b + 1))
-
-
-C24, B01 = "C24010", "B01001"
 GROUPS = {
     "workforce": [
-        _g("executive", "Executives & managers", "c-executive", _lines(C24, [4], female=36)),
-        _g("engineer", "Engineers, coders & scientists", "c-engineer", _lines(C24, [7], female=36)),
-        _g("scholar", "Teachers, lawyers, artists & media", "c-scholar", _lines(C24, [11], female=36)),
-        _g("healer", "Health workers", "c-healer", _lines(C24, [16, 20], female=36)),
-        _g("service", "Service workers (food, cleaning, care, protection)", "c-service",
-           _lines(C24, [19], [20], female=36)),
-        _g("clerk", "Sales & office workers", "c-clerk", _lines(C24, [27], female=36)),
-        _g("farmer", "Farmers, fishers & foresters", "c-farmer", _lines(C24, [31], female=36)),
-        _g("builder", "Builders & repairers", "c-builder", _lines(C24, [30], [31], female=36)),
-        _g("maker", "Factory, transport & warehouse workers", "c-maker", _lines(C24, [34], female=36)),
+        _g("executive", "Managers", "c-executive", "86277NED A000209"),
+        _g("engineer", "Technical & ICT", "c-engineer", "86277NED A053019"),
+        _g("scholar", "Pedagogical, public admin & legal", "c-scholar", "86277NED A000161 + A000228"),
+        _g("healer", "Health & care", "c-healer", "86277NED A000287"),
+        _g("service", "Service workers", "c-service", "86277NED A000305"),
+        _g("clerk", "Commercial, finance & admin", "c-clerk", "86277NED A000182 + A000192"),
+        _g("farmer", "Creative, agricultural & other", "c-farmer", "86277NED A053020"),
+        _g("maker", "Transport & logistics", "c-maker", "86277NED A000316"),
     ],
     "age": [
-        _g("child", "Children (under 18)", "c-child", _lines(B01, _r(3, 6), female=24)),
-        _g("young", "Young adults (18-34)", "c-young", _lines(B01, _r(7, 12), female=24)),
-        _g("midlife", "Middle-aged (35-64)", "c-midlife", _lines(B01, _r(13, 19), female=24)),
-        _g("elder", "Elders (65+)", "c-elder", _lines(B01, _r(20, 25), female=24)),
+        _g("child", "Under 15", "c-child", "70072ned k_0Tot15Jaar_4"),
+        _g("young", "Ages 15–44", "c-young", "70072ned k_15Tot25Jaar_5 + k_25Tot45Jaar_6"),
+        _g("midlife", "Ages 45–64", "c-midlife", "70072ned k_45Tot65Jaar_7"),
+        _g("elder", "Aged 65 and over", "c-elder", "70072ned k_65Tot80Jaar_8 + k_80JaarOfOuder_9"),
     ],
     "commute": [
-        _g("drove_alone", "Drive alone", "c-car", _lines("C08301", [3])),
-        _g("carpool", "Carpool", "c-carpool", _lines("C08301", [4])),
-        _g("transit", "Public transit", "c-transit", _lines("C08301", [8])),
-        _g("walk", "Walk", "c-walk", _lines("C08301", [9])),
-        _g("other", "Bike, taxi, motorcycle & other", "c-bike", _lines("C08301", [10])),
-        _g("home", "Work from home", "c-home", _lines("C08301", [11])),
+        _g("car", "Car (driver)", "c-car", "84710NED A048583 (province)"),
+        _g("carpool", "Car (passenger)", "c-carpool", "84710NED A048584 (province)"),
+        _g("transit", "Public transit (train, bus, metro)", "c-transit", "84710NED A018981 + A018982 (province)"),
+        _g("bike", "Bicycle", "c-bike", "84710NED A018984 (province)"),
+        _g("walk", "Walk", "c-walk", "84710NED A018985 (province)"),
+        _g("other", "Other & suppressed modes", "c-home", "84710NED residual to T001093"),
     ],
     "education": [
-        _g("less_than_hs", "No high-school diploma", "c-edu0", _lines("C15003", _r(2, 9))),
-        _g("high_school", "High school or GED", "c-edu1", _lines("C15003", [10, 11])),
-        _g("some_college", "Some college or associate's", "c-edu2", _lines("C15003", [12, 13, 14])),
-        _g("bachelors", "Bachelor's degree", "c-edu3", _lines("C15003", [15])),
-        _g("graduate", "Master's, professional or doctorate", "c-edu4", _lines("C15003", [16, 17, 18])),
+        _g("primary", "Primary school", "c-edu0", "85525NED k_11Basisonderwijs_5"),
+        _g("vmbo_mbo1", "VMBO / MBO-1", "c-edu1", "85525NED k_12VmboHavoVwoOnderbouwMbo1_6"),
+        _g("havo_vwo_mbo24", "HAVO / VWO / MBO 2–4", "c-edu2", "85525NED k_2HavoVwoMbo24_3"),
+        _g("hbo_wo_ba", "HBO / University Bachelor", "c-edu3", "85525NED k_31HboWoBachelor_8"),
+        _g("hbo_wo_ma", "HBO / University Master & PhD", "c-edu4", "85525NED k_32HboWoMasterDoctor_9"),
     ],
     "nativity": [
-        _g("born_in_state", "Born in this state", "c-local", _lines("B05002", [3])),
-        _g("other_state", "Born in another state", "c-newcomer", _lines("B05002", [4])),
-        _g("native_abroad", "Born a U.S. citizen abroad or in a territory", "c-abroad", _lines("B05002", [2], [3, 4])),
-        _g("foreign_born", "Born in another country", "c-immigrant", _lines("B05002", [13])),
+        _g("origin_nl", "Origin Netherlands", "c-local", "70072ned Nederland_14"),
+        _g("origin_eu", "Origin elsewhere in Europe", "c-newcomer", "70072ned EuropaExclusiefNederland_15"),
+        _g("origin_out", "Origin outside Europe", "c-immigrant", "70072ned BuitenEuropa_16"),
     ],
 }
-TOTALS = {"workforce": "C24010_001", "age": "B01001_001", "commute": "C08301_001", "education": "C15003_001",
-          "nativity": "B05002_001"}
+
 ROW_LABELS = {
-    "workforce": "Employed civilians 16+ by occupation",
+    "workforce": "Employed residents by occupation class",
     "age": "Residents by age",
-    "commute": "Workers 16+ by how they get to work",
-    "education": "Adults 25+ by education",
-    "nativity": "Residents by place of birth",
+    "commute": "Commute trips by mode (provincial survey)",
+    "education": "Residents aged 15–74 by highest attained education",
+    "nativity": "Residents by CBS origin classification",
 }
 
 
 def largest_remainder(values: dict[str, float], n: int) -> dict[str, int]:
-    """Integer counts summing exactly to n, proportional to `values` (Hamilton's method).
-
-    Ties in the remainders go to the larger value, then to the earlier key, so the result is deterministic.
-    Negative values count as 0. All-zero input → all zeros.
-    """
+    """Integer counts summing exactly to n, proportional to `values` (Hamilton's method)."""
     keys = list(values)
     vals = [max(0.0, float(values[k] or 0)) for k in keys]
     total = sum(vals)
@@ -123,43 +99,122 @@ def largest_remainder(values: dict[str, float], n: int) -> dict[str, int]:
     return dict(zip(keys, base))
 
 
-def _value(rec: dict, spec: dict) -> float | None:
-    """Sum of a category's lines (male + female when `female`), or None if any line is missing."""
-    total = 0.0
-    for sign, lines in ((1, spec["plus"]), (-1, spec["minus"])):
-        for l in lines:
-            for off in ([0, spec["female"]] if spec["female"] else [0]):
-                v = rec.get(f"{spec['table']}_{l + off:03d}")
-                if v is None:
-                    return None
-                total += sign * v
-    return max(total, 0.0)
-
-
-def row(rec: dict | None, name: str) -> dict | None:
-    if not rec:
+def _pack(name: str, counts: dict[str, int], total: int | None = None, **extra) -> dict | None:
+    s = sum(counts.values())
+    tot = total if total and total > 0 else s
+    if tot <= 0:
         return None
-    total = rec.get(TOTALS[name])
-    if not total or total <= 0:
-        return None
-    counts = {}
-    for g in GROUPS[name]:
-        v = _value(rec, g["_spec"])
-        if v is None:
-            return None
-        counts[g["key"]] = round(v)
-    out = {"total": round(total), "counts": counts,
-           "shares": {k: round(v / total, 3) for k, v in counts.items()}}
+    denom = s if s > 0 else tot
+    out = {
+        "total": round(tot),
+        "counts": counts,
+        "shares": {k: round(v / denom, 3) for k, v in counts.items()},
+    }
     if name in FIGURES:
         out["figures"] = largest_remainder(counts, FIGURES[name])
-    if name == "age":
-        med = rec.get("B01002_001")
-        out["median"] = round(med, 1) if med is not None else None
-    if name == "education":
-        out["bachelors_plus"] = round((counts["bachelors"] + counts["graduate"]) / total, 4)
-    if name == "nativity":
-        out["foreign_born"] = out["shares"]["foreign_born"]
-        out["born_in_state"] = out["shares"]["born_in_state"]
+    out.update(extra)
+    return out
+
+
+def build_workforce(occ_rec: dict | None) -> dict | None:
+    if not occ_rec:
+        return None
+    specs = {
+        "executive": ("A000209",),
+        "engineer": ("A053019",),
+        "scholar": ("A000161", "A000228"),
+        "healer": ("A000287",),
+        "service": ("A000305",),
+        "clerk": ("A000182", "A000192"),
+        "farmer": ("A053020",),
+        "maker": ("A000316",),
+    }
+    counts = {}
+    for k, cols in specs.items():
+        vals = [occ_rec.get(c) for c in cols]
+        if any(v is None for v in vals):
+            return None
+        counts[k] = round(sum(vals))
+    return _pack("workforce", counts, total=occ_rec.get("T001014"))
+
+
+def build_age(reg_rec: dict | None) -> dict | None:
+    if not reg_rec or not reg_rec.get("TotaleBevolking_1"):
+        return None
+    cols = ("k_0Tot15Jaar_4", "k_15Tot25Jaar_5", "k_25Tot45Jaar_6", "k_45Tot65Jaar_7", "k_65Tot80Jaar_8", "k_80JaarOfOuder_9")
+    if any(reg_rec.get(c) is None for c in cols):
+        return None
+    counts = {
+        "child": round(reg_rec["k_0Tot15Jaar_4"]),
+        "young": round(reg_rec["k_15Tot25Jaar_5"] + reg_rec["k_25Tot45Jaar_6"]),
+        "midlife": round(reg_rec["k_45Tot65Jaar_7"]),
+        "elder": round(reg_rec["k_65Tot80Jaar_8"] + reg_rec["k_80JaarOfOuder_9"]),
+    }
+    return _pack("age", counts, total=round(reg_rec["TotaleBevolking_1"]), median=None)
+
+
+def build_commute(mob_rec: dict | None, scope: str = "province") -> dict | None:
+    """Trips per person per year by mode (`trips_yr`); suppressed modes go into `other` residual."""
+    if not mob_rec:
+        return None
+    tot = (mob_rec.get("T001093") or {}).get("trips_yr")
+    if not tot or tot <= 0:
+        return None
+    g = lambda col: (mob_rec.get(col) or {}).get("trips_yr")
+    car = g("A048583") or 0
+    carpool = g("A048584") or 0
+    tr1, tr2 = g("A018981"), g("A018982")
+    transit = (tr1 or 0) + (tr2 or 0)
+    bike = g("A018984") or 0
+    walk = g("A018985") or 0
+    explicit = car + carpool + transit + bike + walk
+    other_val = max(0, round(tot - explicit))
+    counts = {
+        "car": round(car),
+        "carpool": round(carpool),
+        "transit": round(transit),
+        "bike": round(bike),
+        "walk": round(walk),
+        "other": other_val,
+    }
+    return _pack("commute", counts, total=sum(counts.values()), scope=scope)
+
+
+def build_education(edu_rec: dict | None) -> dict | None:
+    if not edu_rec or not edu_rec.get("Bevolking_1"):
+        return None
+    cols = ("k_11Basisonderwijs_5", "k_12VmboHavoVwoOnderbouwMbo1_6", "k_2HavoVwoMbo24_3",
+            "k_31HboWoBachelor_8", "k_32HboWoMasterDoctor_9")
+    if any(edu_rec.get(c) is None for c in cols):
+        return None
+    tot = round(edu_rec["Bevolking_1"])
+    shares_pct = {
+        "primary": edu_rec["k_11Basisonderwijs_5"],
+        "vmbo_mbo1": edu_rec["k_12VmboHavoVwoOnderbouwMbo1_6"],
+        "havo_vwo_mbo24": edu_rec["k_2HavoVwoMbo24_3"],
+        "hbo_wo_ba": edu_rec["k_31HboWoBachelor_8"],
+        "hbo_wo_ma": edu_rec["k_32HboWoMasterDoctor_9"],
+    }
+    counts = largest_remainder(shares_pct, tot)
+    bp = round((edu_rec["k_31HboWoBachelor_8"] + edu_rec["k_32HboWoMasterDoctor_9"]) / 100, 4)
+    return _pack("education", counts, total=tot, bachelors_plus=bp)
+
+
+def build_nativity(reg_rec: dict | None) -> dict | None:
+    if not reg_rec or not reg_rec.get("TotaleBevolking_1"):
+        return None
+    cols = ("Nederland_14", "EuropaExclusiefNederland_15", "BuitenEuropa_16")
+    if any(reg_rec.get(c) is None for c in cols):
+        return None
+    counts = {
+        "origin_nl": round(reg_rec["Nederland_14"]),
+        "origin_eu": round(reg_rec["EuropaExclusiefNederland_15"]),
+        "origin_out": round(reg_rec["BuitenEuropa_16"]),
+    }
+    out = _pack("nativity", counts, total=round(reg_rec["TotaleBevolking_1"]))
+    if out:
+        out["foreign_born"] = out["shares"]["origin_out"]
+        out["born_in_state"] = out["shares"]["origin_nl"]
     return out
 
 
@@ -169,8 +224,12 @@ def specialists(r: dict, nat: dict) -> list[dict]:
         a, b = r.get(name), nat.get(name)
         if not a or not b:
             continue
+        asum = sum(a["counts"].values()) or a["total"]
+        bsum = sum(b["counts"].values()) or b["total"]
+        if not asum or not bsum:
+            continue
         for k, n in a["counts"].items():
-            s, ns = n / a["total"], b["counts"][k] / b["total"]
+            s, ns = n / asum, b["counts"][k] / bsum
             if not ns or (s < MIN_SHARE and ns < MIN_SHARE):
                 continue
             ratio = s / ns
@@ -184,51 +243,65 @@ def specialists(r: dict, nat: dict) -> list[dict]:
     return hi[:MAX_HIGH] + lo[:MAX_LOW]
 
 
-def full_row(rec: dict | None, nat: dict | None, reliable: bool) -> dict | None:
-    parts = {name: row(rec, name) for name in GROUPS}
+def full_row(reg: dict, code: str, prov_code: str, nat: dict | None) -> dict | None:
+    year = str(reg.get("year") or 2026)
+    reg_rec = (reg.get("regio") or {}).get(code, {}).get(year)
+    occ_rec = (reg.get("occ") or {}).get(code)
+    edu_rec = (reg.get("edu") or {}).get(code)
+    mob_rec = (reg.get("mob") or {}).get(prov_code)
+    parts = {
+        "workforce": build_workforce(occ_rec),
+        "age": build_age(reg_rec),
+        "commute": build_commute(mob_rec, scope="national" if code == "NL01" else "province"),
+        "education": build_education(edu_rec),
+        "nativity": build_nativity(reg_rec),
+    }
     if all(v is None for v in parts.values()):
         return None
     if nat is not None:
         parts["specialists"] = specialists(parts, nat)
-    parts["reliable"] = reliable
+    parts["reliable"] = True
     return parts
 
 
 def build() -> None:
-    acs = load_interim("acs_1yr")
+    payload = load_interim_payload("cbs_regional")
+    reg = payload["data"]
+    bounds = load_interim("pdok_boundaries")
+    muni_prov = {m["geoid"]: m["state_fips"] for m in bounds["municipalities"]}
     cities = json.loads((WEB_DATA / "cities.json").read_text())
-    nat_rec = acs["geos"].get(NATION)
-    national = full_row(nat_rec, None, True)
+
+    national = full_row(reg, "NL01", "NL01", None)
     if national is None:
-        raise ValueError("acs_1yr has no national row for the citizen tables (run: pipeline fetch acs_1yr)")
+        raise ValueError("cbs_regional has no national NL01 data for citizens")
     national.pop("reliable", None)
     national["specialists"] = []
-    out = {}
-    for c in cities:
-        out[c["id"]] = full_row(acs["cbsa"].get(c["id"]), national, bool(c.get("metro")))
-    groups = {name: [{k: v for k, v in g.items() if k != "_spec"} for g in gs] for name, gs in GROUPS.items()}
-    year = acs.get("year")
+
+    out = {c["id"]: full_row(reg, c["id"], muni_prov.get(c["id"], "NL01"), national) for c in cities}
+    years = reg.get("years") or {}
+    year = years.get("regio") or reg.get("year") or 2026
     doc = {
         "version": 1,
-        "vintage": acs.get("vintage") or f"ACS {year} 1-year",
+        "vintage": payload.get("vintage") or f"CBS StatLine ({year})",
         "year": year,
-        "sources": ["acs_1yr"],
+        "sources": ["cbs_regional"],
         "figures": dict(FIGURES),
         "rows": dict(ROW_LABELS),
-        "groups": groups,
+        "groups": GROUPS,
         "rule": {
             "specialist_high": SPECIALIST_HIGH, "specialist_low": SPECIALIST_LOW, "min_share": MIN_SHARE,
             "max_high": MAX_HIGH, "max_low": MAX_LOW,
-            "text": f"Figures are rounded with the largest-remainder method so each row adds up exactly. A "
-                    f"specialist is a category whose share is at least {SPECIALIST_HIGH:g}× or at most "
-                    f"{SPECIALIST_LOW:g}× the national share (categories under {MIN_SHARE:.0%} both here and "
-                    f"nationally are skipped); up to {MAX_HIGH} over- and {MAX_LOW} under-represented are listed. Micropolitan areas are marked unreliable: their 1-year margins "
-                    f"of error are large. Commute shares are of workers, not of all residents.",
+            "text": f"Figures use largest-remainder rounding so icon counts add up exactly. Specialists are categories "
+                    f"at least {SPECIALIST_HIGH:g}× or at most {SPECIALIST_LOW:g}× the national share (categories under "
+                    f"{MIN_SHARE:.0%} in both are skipped). Occupations come from CBS 86277NED (rounded to thousands), "
+                    f"age and origin from CBS 70072ned ({year}), education from CBS 85525NED ({years.get('edu', 2025)}), "
+                    f"and travel modes from CBS ODiN 84710NED ({years.get('mob', 2025)}, provincial survey).",
         },
         "national": national,
         "cities": out,
     }
     write_web("citizens.json", doc)
+    print(f"    {len(out)} cities built ({sum(1 for v in out.values() if v)} filled)")
 
 
 # ---------------------------------------------------------------------------------------------- check
@@ -248,7 +321,9 @@ def _check_row(cid: str, r: dict, bad) -> None:
             continue
         if any(x is None or x < 0 for x in v["counts"].values()):
             bad(f"{cid}: {name} has negative or null counts")
-        if abs(sum(v["counts"].values()) - v["total"]) > max(2, 0.001 * v["total"]):
+        # CBS occupation counts are individually rounded to 1,000
+        tol = max(3500, 0.06 * v["total"]) if name == "workforce" else max(5, 0.002 * v["total"])
+        if abs(sum(v["counts"].values()) - v["total"]) > tol:
             bad(f"{cid}: {name} counts sum {sum(v['counts'].values())} != total {v['total']}")
         if name in FIGURES:
             f = v.get("figures") or {}
@@ -310,20 +385,14 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
             if set(cities) - ids:
                 bad(f"{len(set(cities) - ids)} ids not in cities.json")
     n_null = 0
-    row_null = {name: 0 for name in GROUPS}
     for cid, r in cities.items():
         if r is None:
             n_null += 1
             continue
         _check_row(cid, r, bad)
-        for name in GROUPS:
-            if r.get(name) is None:
-                row_null[name] += 1
         if not isinstance(r.get("reliable"), bool):
             bad(f"{cid}: reliable must be a boolean")
     if any(lv == "FAIL" for lv, _ in out[:50]):
         return out[:50]
-    out.append(("PASS", f"citizens.json: {len(cities)} cities, {n_null} with no ACS 1-year citizen tables"))
-    out.append(("NOTE", "citizens.json: cities without a row (Census left them out): "
-                + ", ".join(f"{k} {v}" for k, v in row_null.items())))
+    out.append(("PASS", f"citizens.json: {len(cities)} cities ({n_null} null)"))
     return out

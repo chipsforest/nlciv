@@ -23,7 +23,17 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * their kind (see sites.js drawWonder).
  */
 export const WONDER_MOTIF_BY_ID = {
-  // national parks and park units
+  // Dutch National Parks & Ramsar Wetlands
+  "park-oosterschelde": "coast", "park-schiermonnikoog": "coast", "park-lauwersmeer": "coast",
+  "park-duinen-van-texel": "coast", "park-hollandse-duinen": "coast", "park-zuid-kennemerland": "coast",
+  "park-weerribben-wieden": "coast", "park-de-biesbosch": "coast", "park-de-alde-feanen": "coast",
+  "park-nieuw-land": "dam",
+  "park-van-gogh": "forest", "park-drentsche-aa": "forest", "park-utrechtse-heuvelrug": "forest",
+  "park-drents-friese-wold": "forest", "park-de-hoge-veluwe": "forest", "park-veluwezoom": "forest",
+  "park-de-maasduinen": "desert", "park-grenspark-de-zoom-kalmthoutse-heide": "forest",
+  "park-dwingelderveld": "forest", "park-sallandse-heuvelrug": "forest", "park-de-meinweg": "forest",
+  "park-de-groote-peel": "forest",
+  // US legacy entries preserved harmlessly
   "nps-GRCA": "canyon", "nps-ZION": "canyon",
   "nps-ROMO": "peak", "nps-GLAC": "peak", "nps-GRTE": "peak", "nps-YOSE": "peak",
   "nps-GRSM": "forest", "nps-OLYM": "forest", "nps-ACAD": "forest", "nps-CUVA": "forest", "nps-INDU": "forest",
@@ -32,7 +42,6 @@ export const WONDER_MOTIF_BY_ID = {
   "nps-JEFF": "arch", "nps-MALL": "obelisk",
   "nps-GOGA": "bridge", "nps-GATE": "coast", "nps-GUIS": "coast",
   "nps-LAKE": "dam",
-  // landmarks
   "nps-STLI": "statue", "nhl-66000808": "mission", "nhl-84003872": "gantry", "nhl-66000899": "mound",
   "nhl-66000496": "adobe", "nhl-87002652": "ballpark", "nps-INDE": "brickhall", "nhl-66000826": "rotunda",
   "nps-MORU": "carved", "nhl-66000377": "quarter", "nps-WRBR": "flight", "nps-GOSP": "spike",
