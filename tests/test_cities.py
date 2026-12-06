@@ -186,6 +186,34 @@ class PlacementTest(unittest.TestCase):
         x, y = self.grid.center(1, 1)  # the start cell is in province 1 but a neighbour is in province 0
         self.assertEqual(cities.place(self.grid, owner, county, set(), start, x, y, 0, 0), east)
 
+    def test_urban_core_coords_prefers_named_or_largest_woonplaats(self):
+        # Merged municipality: municipality name ("Amsterdam") beats annexed wing ("Weesp")
+        wpls = [{"name": "Amsterdam", "lon": 4.90, "lat": 52.37}, {"name": "Weesp", "lon": 5.04, "lat": 52.30}]
+        wijken = [
+            {"code": "WK1", "name": "Centrum", "lon": 4.90, "lat": 52.37},
+            {"code": "WK2", "name": "Zuid", "lon": 4.88, "lat": 52.35},
+            {"code": "WK3", "name": "Weesp", "lon": 5.04, "lat": 52.30},
+        ]
+        pop = {"WK1": 10000, "WK2": 20000, "WK3": 25000}
+        lo, la = cities.urban_core_coords("Amsterdam", wpls, wijken, pop, (5.02, 52.31))
+        self.assertAlmostEqual(lo, (10000 * 4.90 + 20000 * 4.88) / 30000, places=4)
+        self.assertAlmostEqual(la, (10000 * 52.37 + 20000 * 52.35) / 30000, places=4)
+
+        # Composite municipality ("Zaanstad"): aggregate wijken per woonplaats so Zaandam beats Assendelft
+        zwpls = [{"name": "Zaandam", "lon": 4.82, "lat": 52.44}, {"name": "Assendelft", "lon": 4.74, "lat": 52.48}]
+        zwijken = [
+            {"code": "WK10", "name": "Zaandam Zuid", "lon": 4.82, "lat": 52.43},
+            {"code": "WK11", "name": "Zaandam Noord", "lon": 4.82, "lat": 52.45},
+            {"code": "WK12", "name": "Assendelft-Noord", "lon": 4.74, "lat": 52.48},
+        ]
+        zpop = {"WK10": 15000, "WK11": 15000, "WK12": 20000}
+        zlo, zla = cities.urban_core_coords("Zaanstad", zwpls, zwijken, zpop, (4.76, 52.47))
+        self.assertAlmostEqual(zlo, 4.82, places=4)
+        self.assertAlmostEqual(zla, 52.44, places=4)
+
+        # Fallback when woonplaatsen / wijken are missing
+        self.assertEqual(cities.urban_core_coords("X", [], [], {}, (5.0, 52.0)), (5.0, 52.0))
+
 
 class BuilderCheckTest(unittest.TestCase):
     def web(self, cs, with_world=True):

@@ -8,6 +8,7 @@ from ..core.geo import Shape, ShapeIndex, geojson_rings
 from ..core.source import Source, SourceInfo
 
 BASE = "https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections"
+BAG_WPL_URL = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/woonplaats/items?f=json&limit=1000"
 YEAR = 2025  # latest full-year CBS delineation matching StatLine tables
 
 PROVINCE_META = {
@@ -65,12 +66,14 @@ class PdokBoundaries(Source):
         ("coropgebied_gegeneraliseerd", "corop"),
         ("gemeente_gegeneraliseerd", "municipalities"),
         ("gemeente_labelpoint", "municipality_pts"),
+        ("wijk_labelpoint", "wijk_pts"),
     ]
 
     def fetch(self, force=False):
         for col, prefix in self.COLLECTIONS:
             url = f"{BASE}/{col}/items?f=json&jaarcode={YEAR}&limit=1000"
             self.download_ogc_pages(url, prefix, force=force)
+        self.download_ogc_pages(BAG_WPL_URL, "bag_woonplaatsen", force=force)
 
     def _load_pages(self, prefix: str) -> tuple[list[dict], list[str]]:
         files = sorted(self.raw_dir.glob(f"{prefix}_*.json"))
@@ -88,6 +91,10 @@ class PdokBoundaries(Source):
         gem_feats, fs = self._load_pages("municipalities")
         used += fs
         pt_feats, fs = self._load_pages("municipality_pts")
+        used += fs
+        wijk_feats, fs = self._load_pages("wijk_pts")
+        used += fs
+        wpl_feats, fs = self._load_pages("bag_woonplaatsen")
         used += fs
 
         pt_by_code: dict[str, tuple[float, float]] = {}
@@ -159,6 +166,36 @@ class PdokBoundaries(Source):
             })
         municipalities.sort(key=lambda m: m["geoid"])
 
+        wijken: dict[str, list[dict]] = {}
+        for f in wijk_feats:
+            p = f.get("properties") or {}
+            coords = (f.get("geometry") or {}).get("coordinates")
+            gm = p.get("gm_code")
+            if gm and p.get("statcode") and isinstance(coords, list) and len(coords) >= 2:
+                wijken.setdefault(gm, []).append({
+                    "code": p["statcode"],
+                    "name": p.get("statnaam") or p["statcode"],
+                    "lon": round(float(coords[0]), 5),
+                    "lat": round(float(coords[1]), 5),
+                })
+
+        woonplaatsen: dict[str, list[dict]] = {}
+        for f in wpl_feats:
+            p = f.get("properties") or {}
+            if p.get("status") == "Woonplaats ingetrokken":
+                continue
+            bh = str(p.get("bronhouder_identificatie") or "").strip()
+            name = (p.get("woonplaats") or "").strip()
+            geom = f.get("geometry")
+            if not (bh.isdigit() and name and geom):
+                continue
+            lo, la = _centroid(geojson_rings(geom))
+            woonplaatsen.setdefault(f"GM{bh.zfill(4)}", []).append({
+                "name": name,
+                "lon": lo,
+                "lat": la,
+            })
+
         return {
             "vintage": f"CBS / PDOK Gebiedsindelingen {YEAR}",
             "_files": used,
@@ -166,4 +203,6 @@ class PdokBoundaries(Source):
             "provinces": provinces,
             "corops": corops,
             "municipalities": municipalities,
+            "wijken": wijken,
+            "woonplaatsen": woonplaatsen,
         }

@@ -55,6 +55,53 @@ def display_name(official: str) -> str:
     return DISPLAY_NAME.get(name, name)
 
 
+def urban_core_coords(
+    muni_name: str,
+    wpls: list[dict],
+    wijken: list[dict],
+    wijk_pop: dict[str, int],
+    fallback: tuple[float, float],
+) -> tuple[float, float]:
+    """(lon, lat) of the municipality's primary urban core (`woonplaats`), weighted by populated CBS `wijken`.
+
+    Matches `woonplaats` sharing the municipality name first (else the most populous `woonplaats`), then takes the
+    population-weighted centroid of its assigned `wijken` so merged or coastal municipalities anchor on their true
+    urban core rather than Annexed rural wings or water.
+    """
+    if not wpls or not wijken or not wijk_pop:
+        return fallback
+    by_wpl: dict[str, list[tuple[int, float, float]]] = {w["name"]: [] for w in wpls}
+    cos_lat = math.cos(math.radians(fallback[1]))
+    for wk in wijken:
+        pop = wijk_pop.get(wk["code"], 0)
+        if pop <= 0:
+            continue
+        wname = wk["name"].lower()
+        matches = [w["name"] for w in wpls if w["name"].lower() in wname]
+        if len(matches) == 1:
+            tgt = matches[0]
+        else:
+            lo, la = wk["lon"], wk["lat"]
+            tgt = min(wpls, key=lambda w: ((w["lon"] - lo) * cos_lat) ** 2 + (w["lat"] - la) ** 2)["name"]
+        by_wpl[tgt].append((pop, wk["lon"], wk["lat"]))
+
+    dname = display_name(muni_name).lower()
+    raw_name = QUALIFIER.sub("", muni_name).lower()
+    aliases = {dname, raw_name}
+    if dname == "den haag":
+        aliases.add("'s-gravenhage")
+    chosen = next((w["name"] for w in wpls if w["name"].lower() in aliases and by_wpl[w["name"]]), None)
+    if chosen is None:
+        populated = [wn for wn, pts in by_wpl.items() if pts]
+        if not populated:
+            return fallback
+        chosen = max(populated, key=lambda wn: sum(p for p, _, _ in by_wpl[wn]))
+
+    pts = by_wpl[chosen]
+    tot = sum(p for p, _, _ in pts)
+    return round(sum(p * lo for p, lo, _ in pts) / tot, 5), round(sum(p * la for p, _, la in pts) / tot, 5)
+
+
 def select_cities(pops: dict[str, int], province_of: dict[str, str], provinces: list[str]) -> dict[str, str]:
     """geoid → why it is a city, for the municipalities in `pops` (geoid → inhabitants).
 
@@ -189,6 +236,9 @@ def build() -> None:
     muni_index = {g: i for i, g in enumerate(world["counties"])}
     munis = {m["geoid"]: m for m in bounds["municipalities"] if m["geoid"] in muni_index}
     provinces = {p["fips"]: p for p in bounds["provinces"]}
+    wpls_by_gm = bounds.get("woonplaatsen") or {}
+    wijken_by_gm = bounds.get("wijken") or {}
+    wijk_pop = payload["data"].get("wijk_pop") or {}
     province_of = {g: m["state_fips"] for g, m in munis.items()}
     corop_of = {g: m["corop"] for g, m in munis.items() if m.get("corop")}
     reg = Regional(payload["data"], econ=econ_data, corop_of=corop_of)
@@ -200,7 +250,10 @@ def build() -> None:
     for geoid, why in chosen.items():
         m = munis[geoid]
         prov = provinces[m["state_fips"]]
-        x, y = proj(m["lon"], m["lat"])
+        lon, lat = urban_core_coords(
+            m["name"], wpls_by_gm.get(geoid) or [], wijken_by_gm.get(geoid) or [], wijk_pop, (m["lon"], m["lat"])
+        )
+        x, y = proj(lon, lat)
         g, reason = reg.growth(geoid)
         name = display_name(m["name"])
         if reason:

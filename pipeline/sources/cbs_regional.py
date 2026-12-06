@@ -90,6 +90,13 @@ REGIO_COLS = [
     "AgrarischTerrein_227", "NatuurlijkTerrein_228",
 ]
 
+KWB_WIJK_COLS = ["WijkenEnBuurten", "Codering_3", "AantalInwoners_5"]
+KWB_WIJK_BLOCKS = {
+    "a": ["WK00", "WK01", "WK02", "WK03"],
+    "b": ["WK04", "WK05", "WK06", "WK07"],
+    "c": ["WK08", "WK09", "WK1"],
+}
+
 KWB_COLS = [
     "WijkenEnBuurten", "Gemeentenaam_1", "SoortRegio_2", "Codering_3", "AantalInwoners_5",
     "k_0Tot15Jaar_8", "k_15Tot25Jaar_9", "k_25Tot45Jaar_10", "k_45Tot65Jaar_11", "k_65JaarOfOuder_12",
@@ -207,6 +214,15 @@ class CbsRegional(Source):
         kwb_flt = odata_any([odata_key("WijkenEnBuurten", "NL00"), odata_startswith("WijkenEnBuurten", "GM")])
         self.download_odata_pages(odata_url(BASE, TABLES["kwb"], "TypedDataSet", kwb_flt, KWB_COLS), "kwb", force=force)
 
+        # 2a. 86165NED wijk populations (used to locate each composite municipality's largest urban core)
+        for blk, prefixes in KWB_WIJK_BLOCKS.items():
+            wk_flt = odata_any([odata_startswith("WijkenEnBuurten", p) for p in prefixes])
+            self.download_odata_pages(
+                odata_url(BASE, TABLES["kwb"], "TypedDataSet", wk_flt, KWB_WIJK_COLS),
+                f"kwb_wijk_{blk}",
+                force=force,
+            )
+
         # 2b. 85984NED (KWB 2024): the same query on the previous edition, where the income columns are filled
         self._meta_files("kwb_prev", KWB_COLS, force)
         self.download_odata_pages(
@@ -297,6 +313,11 @@ class CbsRegional(Source):
         used += fs
         kwbp_rows, fs = self._rows("kwb_prev")
         used += fs
+        wijk_rows: list[dict] = []
+        for blk in KWB_WIJK_BLOCKS:
+            rs, fs = self._rows(f"kwb_wijk_{blk}")
+            wijk_rows += rs
+            used += fs
         inc_rows, fs = self._rows("income")
         used += fs
         edu_rows, fs = self._rows("edu")
@@ -342,6 +363,13 @@ class CbsRegional(Source):
 
         kwb, kwb_prev = kwb_of(kwb_rows), kwb_of(kwbp_rows)
         kwb_year, kwb_prev_year = table_year("kwb"), table_year("kwb_prev")
+        wijk_pop: dict[str, int] = {}
+        for r in wijk_rows:
+            s = strip_row(r)
+            code = s.get("Codering_3") or s.get("WijkenEnBuurten") or ""
+            pop = s.get("AantalInwoners_5")
+            if code.startswith("WK") and isinstance(pop, (int, float)) and pop >= 0:
+                wijk_pop[code] = int(round(pop))
 
         # Income 86380NED: all private households, newest year in which the nation has a median disposable income
         inc_col = "MediaanBesteedbaarInkomen_6"
@@ -417,6 +445,7 @@ class CbsRegional(Source):
             "regio": reg_by_year,
             "kwb": kwb,
             "kwb_prev": kwb_prev,  # KWB 2024: municipal income / poverty columns that the 2025 edition lacks
+            "wijk_pop": wijk_pop,
             "income": income,  # households incl. students, by RegioS (NL01, LD, PV, CR, GM, AM), one row each
             "income_excl_students": income_excl,
             "edu": edu,
