@@ -186,24 +186,26 @@ function economy(m) {
   const cities = m.cityList;
   const perCap = c.gdp != null && c.population ? c.gdp / c.population : null;
   const usPerCap = n.gdp && n.population ? n.gdp / n.population : null;
+  const isEst = Array.isArray(c.gdp_estimated) && c.gdp_estimated.length > 0;
   const yields = nat.yields.map((y) => {
     const v = c.yields?.[y.key];
     const rk = r[y.key];
+    const pre = y.key === "gold" && v != null && isEst ? "≈" : "";
     return `<div class="cv-yield" style="--yc:${esc(y.color)}" title="${esc(y.label)}: ${esc(y.description || "")}">
-      <div class="ico">${glyph(y, 20)}</div><div class="val">${yieldValue(y, v)}</div>
+      <div class="ico">${glyph(y, 20)}</div><div class="val">${pre}${yieldValue(y, v)}</div>
       <div class="lbl">${esc(y.key === "gold" ? "GDP" : y.label)}</div>
       ${rk != null ? `<div class="rk">#${rk} <small>of ${countOf(cities, y.key)}</small></div>` : ""}</div>`;
   }).join("");
   const gi = m.gdpInds;
   const maxShare = gi.length ? Math.max(...gi.map((d) => Math.max(d.share, d.natShare))) : 1;
   const gdpRow = (d) => d.undisclosed
-    ? `<div class="cv-ind und" title="BEA withholds some county figures to protect individual businesses: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "several industries")}. This is the metro's GDP minus every disclosed industry.">
+    ? `<div class="cv-ind und" title="CBS withholds some regional figures to protect individual businesses: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "several industries")}. Estimated as the city's total GDP minus every disclosed industry.">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "?", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}</span>
-      <span class="cv-ind-v">${money(d.value)} <small>${pct(d.share, 0)}</small></span>
+      <span class="cv-ind-v">${isEst ? "≈" : ""}${money(d.value)} <small>${pct(d.share, 0)}</small></span>
       ${bar(d.share / maxShare, "#7c8494", 0)}
     </div>`
-    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} of the metro's GDP; NL ${pct(d.natShare)})${d.estimated ? ". Includes an estimate for small counties whose figure BEA withholds." : ""}">
+    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} of the city's GDP; NL ${pct(d.natShare)})${d.estimated ? ". Estimated from COROP GVA (CBS 85925NED) scaled by municipal workplace jobs in this sector (CBS 83582NED)." : ""}">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "•", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}${lqBadge(d.lq)}</span>
       <span class="cv-ind-v">${d.estimated ? "≈" : ""}${money(d.value)} <small>${pct(d.share, 0)}</small></span>
@@ -213,20 +215,20 @@ function economy(m) {
   <section class="cv-sec" id="cv-economy" data-sec="economy" aria-labelledby="cv-h-economy">
     <h3 id="cv-h-economy">${icon("y-gold", "💰", { size: 15 })}Economy</h3>
     <div class="cv-gdp">
-      <div><span class="lbl">GDP${c.gdp_year ? ` (${c.gdp_year})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
-      <div><span class="lbl">GDP per person</span><b>${money(perCap)}</b>${
+      <div><span class="lbl">GDP${c.gdp_year ? ` (${c.gdp_year})` : ""}</span><b>${c.gdp != null && isEst ? "≈" : ""}${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
+      <div><span class="lbl">GDP per person</span><b>${perCap != null && isEst ? "≈" : ""}${money(perCap)}</b>${
         usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">NL ${money(usPerCap)}</small>` : ""}</div>
-      <div><span class="lbl">Share of national GDP</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>
+      <div><span class="lbl">Share of national GDP</span><b>${c.gdp != null && n.gdp ? `${isEst ? "≈" : ""}${pct(c.gdp / n.gdp, 2)}` : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>
     </div>
-    <h4 class="cv-h4">Yields <span class="muted">rank among metros</span></h4>
+    <h4 class="cv-h4">Yields <span class="muted">rank among cities</span></h4>
     <div class="cv-yields">${yields}</div>
     <h4 class="cv-h4">GDP by industry <span class="muted">tick = national share</span></h4>
     ${gi.length ? `<div class="cv-inds">${gi.slice(0, 8).map(gdpRow).join("")}</div>
       ${gi.length > 8 ? `<details class="cv-more"><summary>All ${gi.length} industries</summary><div class="cv-inds">${gi.slice(8).map(gdpRow).join("")}</div></details>` : ""}`
-      : `<p class="muted cv-note">No industry breakdown for this metro.</p>`}
-    <p class="cv-note">${esc(nat.gdp_vintage || "BEA GDP by county")}, current prices (euros), counted where the work is done; shares are of the metro's total GDP. ×N = the industry's share of GDP compared with its share of national GDP.${
-      gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in national proportions)." : ""}${
-      gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}</p>
+      : `<p class="muted cv-note">No industry breakdown for this city.</p>`}
+    <p class="cv-note">${esc(nat.gdp_vintage || "CBS Regional Accounts")}, current prices (euros), counted where the work is done; shares are of the city's total GDP. ×N = the industry's share of GDP compared with its share of national GDP.${
+      gi.some((d) => d.estimated) ? " ≈ estimated by splitting the parent COROP region's GVA (CBS 85925NED) across municipalities in proportion to employee jobs per SBI 2008 sector (CBS 83582NED)." : ""}${
+      gi.some((d) => d.undisclosed) ? " Undisclosed = GVA withheld by CBS at COROP level for confidentiality." : ""}</p>
   </section>`;
 }
 
@@ -282,7 +284,7 @@ function resources(m) {
 const COMPARE = {
   size: [
     ["Population", (c) => c.population, (v) => popShort(v)],
-    ["GDP / person", (c) => (c.gdp != null && c.population ? c.gdp / c.population : null), money],
+    ["Est. GDP / person", (c) => (c.gdp != null && c.population ? c.gdp / c.population : null), money],
     ["Income", (c) => c.median_income, money],
     ["Growth", (c) => (Number.isFinite(c.growth) ? c.growth : null), (v) => signed(v)],
   ],

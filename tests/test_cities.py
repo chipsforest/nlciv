@@ -110,6 +110,44 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual({y["key"] for y in cities.yield_definitions()}, set(profile.YIELD_KEYS))
         self.assertTrue(all("industries" not in y and y["description"] for y in cities.yield_definitions()))
 
+    def test_corop_gdp_disaggregation(self):
+        econ = {
+            "gdp_year": 2023,
+            "gdp": {
+                "NL01": {"T001081": 1000e6, "301000": 100e6, "307500": 900e6},
+                # CR10 total = 500M, manufacturing = 400M, agriculture = 60M -> 40M undisclosed (e.g. mining/utilities)
+                "CR10": {"T001081": 500e6, "301000": 60e6, "307500": 400e6},
+            },
+            "jobs": {
+                "CR10": {"T001081": 10000, "301000": 1000, "307500": 4000},
+                "GM0001": {"T001081": 2500, "301000": 0, "307500": 2000},  # 50% mfg, 0% agr, 25% total jobs
+                "GM0003": {},  # no job rows -> stay None
+            },
+        }
+        reg = profile.Regional(
+            {"year": 2026, "pop_years": [2022, 2026], "regio": {
+                "NL01": {"2022": rec(1000.0, 100.0), "2026": rec(1040.0, 100.0)},
+                "GM0001": {"2022": rec(100.0), "2026": rec(110.0)},
+                "GM0003": {"2026": rec(110.0)},
+            }},
+            econ=econ,
+            corop_of={"GM0001": "CR10", "GM0003": "CR10"},
+        )
+        nat = reg.economy("NL01")
+        self.assertEqual(nat["gdp"], 1000e6)
+        self.assertIsNone(nat["gdp_estimated"])
+
+        m = reg.economy("GM0001")
+        self.assertEqual(m["gdp_year"], 2023)
+        self.assertEqual(m["gdp_by_industry"], {"agriculture": 0, "manufacturing": 200_000_000})
+        self.assertEqual(m["gdp_undisclosed"], 10_000_000)  # 25% of 40M undisclosed COROP GVA
+        self.assertEqual(m["gdp"], 210_000_000)
+        self.assertEqual(m["yields"]["gold"], 210_000_000)
+        self.assertEqual(m["gdp_estimated"], ["agriculture", "manufacturing"])
+
+        self.assertIsNone(reg.economy("GM0003")["gdp"])
+        self.assertIsNone(reg.economy("GM0003")["yields"]["gold"])
+
 
 class PlacementTest(unittest.TestCase):
     grid = HexGrid(3.0, 4, 4)

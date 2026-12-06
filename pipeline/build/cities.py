@@ -181,7 +181,6 @@ def build() -> None:
     econ_path = INTERIM / f"{CBS_ECONOMY}.json"
     econ_payload = load_interim_payload(CBS_ECONOMY) if econ_path.exists() else None
     econ_data = econ_payload["data"] if econ_payload else None
-    reg = Regional(payload["data"], econ=econ_data)
     proj = MapProjection(**world["projection"])
     grid = HexGrid(**world["grid"])
     owner, county = world["owner"], world["county"]
@@ -191,6 +190,8 @@ def build() -> None:
     munis = {m["geoid"]: m for m in bounds["municipalities"] if m["geoid"] in muni_index}
     provinces = {p["fips"]: p for p in bounds["provinces"]}
     province_of = {g: m["state_fips"] for g, m in munis.items()}
+    corop_of = {g: m["corop"] for g, m in munis.items() if m.get("corop")}
+    reg = Regional(payload["data"], econ=econ_data, corop_of=corop_of)
     pops = {g: reg.population(g) for g in munis}
     chosen = select_cities(pops, province_of, list(world["states"]))
 

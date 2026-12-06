@@ -9,8 +9,8 @@ from the data on disk stays None (never 0):
   - When `cbs_economy` is loaded: Food (agriculture employee jobs, SBI A), Production (industry, mining, energy/water
     and construction employee jobs, SBI B-F), Science (information & specialist business services, SBI J + M), and
     Culture (culture, sport & recreation, SBI R) come from CBS 83582NED (employee jobs, counted where the work is done);
-    Gold comes from CBS 85925NED (Gross Value Added at basic prices in EUR, published for NL01, provinces and COROP
-    regions — municipalities are null).
+    Gold comes from CBS 85925NED (Gross Value Added at basic prices in EUR) directly for NL01, provinces and COROP
+    regions, and for municipalities via COROP GVA disaggregated by municipal employee job shares per SBI sector.
   - Without `cbs_economy`: Food falls back to hectares of agricultural land (`AgrarischTerrein_227` from 70072ned),
     and the other yields stay None.
 * `employed` is total employee jobs (`T001081`, 83582NED) when `cbs_economy` is loaded (matching the denominator of
@@ -152,8 +152,9 @@ ECON_YIELDS = [
         "unit": "usd",  # the key of a currency amount in the app; the amounts are euros
         "industries": [],
         "description": "Gross value added at basic prices per year in current euros (CBS regional accounts 85925NED, "
-        "a component of GDP), counted where the work is done. Published for the nation, provinces and COROP regions; "
-        "municipalities are null.",
+        "a component of GDP), counted where the work is done. Direct for the nation and provinces; for cities "
+        "(municipalities), estimated by disaggregating their COROP region's GVA by SBI 2008 workplace job shares "
+        "(CBS 83582NED).",
     },
     {
         "key": "science",
@@ -187,8 +188,8 @@ YIELD_CAVEAT = (
 
 ECON_CAVEAT = (
     "Yields count employee jobs (CBS 83582NED, excluding the self-employed) where the work is done; Gold is Gross "
-    "Value Added at basic prices (CBS 85925NED, published for provinces and COROP regions, so cities/municipalities "
-    "have null GDP). Median rent and rent burden have no municipal CBS table and remain null."
+    "Value Added at basic prices (CBS 85925NED), direct for provinces and estimated for cities by splitting COROP "
+    "regional GVA by municipal SBI 2008 job shares (CBS 83582NED). Median rent and rent burden remain null."
 )
 
 
@@ -240,10 +241,52 @@ def _map_industries(raw: dict | None, *, is_gdp: bool = False) -> dict[str, int 
     return out
 
 
+def _disaggregate_corop_gdp(
+    econ: dict, corop: str | None, raw_jobs: dict
+) -> tuple[int | None, int | None, dict[str, int] | None, int | None, list[str] | None]:
+    """Estimate municipal GVA from its parent COROP region's GVA scaled by municipal SBI 2008 employee job shares."""
+    if not corop or not raw_jobs:
+        return None, None, None, None, None
+    cr_gdp_raw = (econ.get("gdp") or {}).get(corop)
+    if not cr_gdp_raw or num(cr_gdp_raw.get(SBI_TOTAL)) is None:
+        return None, None, None, None, None
+
+    cr_jobs_raw = (econ.get("jobs") or {}).get(corop) or {}
+    m_jobs = _map_industries(raw_jobs, is_gdp=False)
+    m_tot_jobs = num(raw_jobs.get(SBI_TOTAL))
+    if m_tot_jobs is None and not m_jobs:
+        return None, None, None, None, None
+
+    cr_gdp = _map_industries(cr_gdp_raw, is_gdp=True)
+    cr_jobs = _map_industries(cr_jobs_raw, is_gdp=False)
+    cr_tot_jobs = num(cr_jobs_raw.get(SBI_TOTAL))
+    tot_share = min(1.0, m_tot_jobs / cr_tot_jobs) if (cr_tot_jobs and cr_tot_jobs > 0 and m_tot_jobs is not None) else 0.0
+
+    gdp_ind: dict[str, int] = {}
+    for key, _, _ in SBI_INDUSTRIES:
+        if key not in cr_gdp:
+            continue
+        if key in m_jobs and cr_jobs.get(key, 0) > 0:
+            share = min(1.0, m_jobs[key] / cr_jobs[key])
+        elif key in m_jobs and m_jobs[key] == 0:
+            share = 0.0
+        else:
+            share = tot_share
+        gdp_ind[key] = round(cr_gdp[key] * share)
+
+    cr_total = num(cr_gdp_raw[SBI_TOTAL])
+    missing_ind = len(gdp_ind) < len(SBI_INDUSTRIES)
+    cr_und = max(0.0, cr_total - sum(cr_gdp.values())) if (missing_ind and cr_total is not None) else 0.0
+    gdp_und = round(cr_und * tot_share) if missing_ind and cr_und > 0 else None
+    gdp = sum(gdp_ind.values()) + (gdp_und or 0)
+    gdp_est = sorted(gdp_ind.keys())
+    return gdp, econ.get("gdp_year"), gdp_ind, gdp_und, gdp_est
+
+
 class Regional:
     """Lookups into the cbs_regional interim (and optional cbs_economy interim)."""
 
-    def __init__(self, interim: dict, span: int = GROWTH_SPAN, econ: dict | None = None):
+    def __init__(self, interim: dict, span: int = GROWTH_SPAN, econ: dict | None = None, corop_of: dict[str, str] | None = None):
         self.regio = interim["regio"]
         self.income = interim.get("income") or {}
         self.labour = interim.get("labour") or {}
@@ -253,6 +296,7 @@ class Regional:
         self.kwb_prev = interim.get("kwb_prev") or {}
         self.years = interim.get("years") or {}
         self.econ = econ
+        self.corop_of = corop_of or {}
         self.end = int(interim["year"])
         years = {int(y) for y in interim.get("pop_years") or []}
         self.base = self.end - span if self.end - span in years else None
@@ -386,8 +430,11 @@ class Regional:
             gdp_ind = _map_industries(raw_gdp, is_gdp=True)
             missing_ind = len(gdp_ind) < len(SBI_INDUSTRIES)
             gdp_und = max(0, round(gdp - sum(gdp_ind.values()))) if missing_ind else None
+            gdp_est = None
         else:
-            gdp, gdp_year, gdp_ind, gdp_und = None, None, None, None
+            gdp, gdp_year, gdp_ind, gdp_und, gdp_est = _disaggregate_corop_gdp(
+                self.econ, self.corop_of.get(code), raw_jobs
+            )
 
         bf = num(raw_jobs.get("300003"))
         if bf is not None:
@@ -419,7 +466,7 @@ class Regional:
             "gdp_year": gdp_year,
             "gdp_by_industry": gdp_ind,
             "gdp_undisclosed": gdp_und,
-            "gdp_estimated": None,
+            "gdp_estimated": gdp_est,
             "growth": g,
             "growth_years": [self.base, self.end] if self.base is not None else None,
         }

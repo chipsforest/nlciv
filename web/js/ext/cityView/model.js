@@ -57,7 +57,7 @@ export function jobIndustries(city, nation) {
     .sort((a, b) => b.jobs - a.jobs);
 }
 
-/** GDP by industry (BEA CAGDP2) with shares and location quotients vs U.S. GDP shares. */
+/** GDP by industry (CBS 85925NED, disaggregated by COROP job shares for municipalities) vs NL GDP shares. */
 export function gdpIndustries(city, nation) {
   const g = city.gdp_by_industry;
   const ng = nation.nation.gdp_by_industry || {};
@@ -78,14 +78,14 @@ export function gdpIndustries(city, nation) {
       };
     })
     .sort((a, b) => b.value - a.value);
-  // What BEA still withholds after recovery, as its own grey row.
+  // What CBS still withholds at the COROP level, as its own grey row.
   const und = Number.isFinite(city.gdp_undisclosed) ? city.gdp_undisclosed
     : Object.values(g).some((v) => v == null) && Number.isFinite(city.gdp) ? Math.max(0, city.gdp - sum(g)) : 0;
   if (und > 0) {
     const missing = Object.entries(g).filter(([, v]) => v == null).map(([k]) => k);
     rows.push({
       key: "undisclosed", value: und, share: und / total, natShare: 0, lq: null, undisclosed: true, missing,
-      label: "Undisclosed by BEA", short: "Undisclosed", color: "#4a5260", icon: "lock",
+      label: "Undisclosed by CBS", short: "Undisclosed", color: "#4a5260", icon: "lock",
     });
   }
   return rows;

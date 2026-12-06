@@ -45,7 +45,7 @@ export async function mount(ctx) {
   // --- GDP by province ------------------------------------------------------------------------------------------
   const gBody = section(el, {
     title: "Gross domestic product by province",
-    note: "Regional accounts (CBS 85925NED, 2023): output measured where the work is done. CBS does not publish GDP per municipality, so cities show jobs instead.",
+    note: "Regional accounts (CBS 85925NED, 2023): official provincial GVA measured where the work is done. City GDP in City View and the table below is estimated from COROP GVA using municipal jobs.",
   });
   let gMode = "gdp";
   segmented(gBody, {
@@ -152,15 +152,16 @@ export async function mount(ctx) {
   const clearSel = () => { scatter.setSelected(null); cTable.setSelected(null); link.base(null); bInfo.innerHTML = ""; };
   bInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearSel(); });
 
-  const tBody = section(el, { title: "Cities table", note: "All 56 Dutch cities ranked by workplace jobs and district specialisation." });
+  const tBody = section(el, { title: "Cities table", note: "All 56 Dutch cities ranked by workplace jobs, estimated GDP and district specialisation." });
   const cTable = createTable(tBody, {
     caption: "Cities economy", rank: true, maxHeight: 300, rows: metros.rows, search: "Search cities",
     columns: [
       { key: "name", label: "City", align: "l", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
+      { key: "gdp", label: "GDP", value: (r) => r.v.gdp, text: (r) => (r.v.gdp != null ? `≈${money(r.v.gdp)}` : "–") },
       { key: "jobs", label: "Jobs", value: (r) => cityEmp(r), text: (r) => count3(cityEmp(r)), bar: { max: Math.max(...metros.rows.map((r) => cityEmp(r) || 0), 1), color: "rgba(201,164,58,.35)" } },
-      { key: "type", label: "City type", align: "l", value: (r) => distData?.cities?.[r.key]?.badge?.label || "", text: (r) => distData?.cities?.[r.key]?.badge?.label || "–", hideBelow: 380 },
-      { key: "pop", label: "Residents", value: (r) => r.v.population, text: (r) => count3(r.v.population) },
-      { key: "inc", label: "Income", value: (r) => r.v.median_income, text: (r) => money(r.v.median_income), hideBelow: 400 },
+      { key: "type", label: "City type", align: "l", value: (r) => distData?.cities?.[r.key]?.badge?.label || "", text: (r) => distData?.cities?.[r.key]?.badge?.label || "–", hideBelow: 420 },
+      { key: "pop", label: "Pop.", value: (r) => r.v.population, text: (r) => count3(r.v.population) },
+      { key: "inc", label: "Income", value: (r) => r.v.median_income, text: (r) => money(r.v.median_income), hideBelow: 420 },
     ],
     sort: { key: "jobs", dir: "desc" },
     onHover: (r) => { link.hover(r ? rowsHighlight(metros, [r]) : null); scatter.setHot(r ? r.key : null); },
@@ -169,7 +170,7 @@ export async function mount(ctx) {
   ctx.cleanup(() => cTable.destroy());
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["cbs_economy", "cbs_regional"], [
-    `Regional GDP (${esc(nation.gdp_vintage || "CBS 85925NED")}) is published per province and COROP region, never per municipality.`,
+    `Regional GDP (${esc(nation.gdp_vintage || "CBS 85925NED")}) is published per province and COROP region; city/municipality GDP figures (≈) are estimated by disaggregating parent COROP GVA across SBI 2008 sectors using municipal employee job shares.`,
     `Workplace employee jobs (CBS 83582NED, ${esc(distData?.year || "2025")}) exclude self-employed workers; confidentiality suppressions in small municipal sectors stay null or are recovered only from exact parent aggregates.`,
   ]));
 
