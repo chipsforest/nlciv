@@ -27,8 +27,12 @@ export async function mount(ctx) {
     return w ? a / w : null;
   };
 
+  const nParks = wonders.filter((w) => w.rule === "national_park").length || (wondersDoc?.national?.parks_count || 22);
+  const nWet = wonders.filter((w) => w.rule === "wetland").length || 6;
+  const nUni = wonders.filter((w) => w.rule === "research_university").length || 14;
+  const nLm = wonders.filter((w) => w.rule === "dutch_landmark").length;
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Wonders", value: int(wonders.length || 42), sub: `${wondersDoc?.national?.parks_count || 22} parks · 6 wetlands · 14 univs` },
+    { label: "Wonders", value: int(wonders.length || 49), sub: `${nParks} parks · ${nWet} wetlands · ${nUni} univs${nLm ? ` · ${nLm} icons` : ""}` },
     { label: "Good health ≈", value: pct(wavg("amenities")), sub: "adults 18+ (Gezondheidsmonitor 2024)" },
     { label: "Religious affiliation ≈", value: pct(wavg("faith")), sub: "15+ survey (CBS 2010–2015)" },
     { label: "Dutch earthquakes", value: int(quakesNat.total ?? 0), sub: `M ≥ 1.0 since 2000 (max M ${quakesNat.max_mag ?? "–"})` },
@@ -72,16 +76,17 @@ export async function mount(ctx) {
   if (wonders.length) {
     const wSec = section(el, {
       title: "Wonders of the Netherlands",
-      note: "All 22 Dutch National Parks, the 6 largest separate Ramsar wetlands, and all 14 funded research universities. Click any site to outline and fly to it.",
+      note: "All 22 Dutch National Parks, the 6 largest separate Ramsar wetlands, 14 funded research universities, and curated Dutch icons. Click any site to outline and fly to it.",
     });
     let ruleFilter = "national_park";
     segmented(wSec, {
       label: "Category", value: ruleFilter,
       options: [
-        { value: "national_park", label: "National Parks (22)" },
-        { value: "wetland", label: "Wetlands (6)" },
-        { value: "research_university", label: "Universities (14)" },
-        { value: "all", label: "All (42)" },
+        { value: "national_park", label: `National Parks (${nParks})` },
+        { value: "wetland", label: `Wetlands (${nWet})` },
+        { value: "research_university", label: `Universities (${nUni})` },
+        ...(nLm ? [{ value: "dutch_landmark", label: `Dutch Icons (${nLm})` }] : []),
+        { value: "all", label: `All (${wonders.length})` },
       ],
       onChange: (v) => { ruleFilter = v; drawWonders(); },
     });
@@ -99,9 +104,9 @@ export async function mount(ctx) {
         rank: true, ariaLabel: "Wonders",
         rows: vis.map((w) => {
           const m = w.metrics || {};
-          const v = m.hectares ?? m.area_km2 ?? m.enrollment ?? 1;
-          const txt = m.hectares ? `${count3(m.hectares)} ha` : m.area_km2 ? `${int(m.area_km2)} km²` : m.enrollment ? count3(m.enrollment) : "–";
-          return { key: w.id, label: w.short, full: w.name, sub: `${w.state} · ${m.unit_type || "University"}`, value: v, text: txt, color: KIND_COLOR[w.kind] || "#c25b9a", it: w };
+          const v = m.hectares ?? m.area_km2 ?? m.enrollment ?? (vis.length - (w.rank || 0) + 1);
+          const txt = m.hectares ? `${count3(m.hectares)} ha` : m.area_km2 ? `${int(m.area_km2)} km²` : m.enrollment ? count3(m.enrollment) : (m.unit_type || "Icon");
+          return { key: w.id, label: w.short, full: w.name, sub: `${w.state} · ${m.subtitle || m.unit_type || "University"}`, value: v, text: txt, color: KIND_COLOR[w.kind] || "#c25b9a", it: w };
         }),
         onHover: (r) => {
           wBubbles.setHot(r ? r.key : null);

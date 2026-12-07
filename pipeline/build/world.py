@@ -109,6 +109,11 @@ TRUNK_GROUPS = {
     "Nieuwe Waterweg": "Nieuwe Maas / Nieuwe Waterweg",
 }
 KEEP_CANALS = {"Amsterdam-Rijnkanaal"}
+# Randmeren border lakes separating Flevoland from the mainland (kept from TOP250NL 'meer, plas' polygons).
+RANDMEREN_LAKES = {
+    "IJmeer", "Gooimeer", "Eemmeer", "Nijkerkernauw", "Nuldernauw",
+    "Wolderwijd", "Veluwemeer", "Drontermeer", "Vossemeer", "Ketelmeer", "Zwarte Meer",
+}
 RIVER_RANKS = ((180.0, 2), (100.0, 3), (80.0, 4), (0.0, 5))  # (total km at least, rank); 1 is the widest
 NE_RIVER_MAX_RANK = 8
 SIMPLIFY_KM = 0.16 * HEX_RADIUS_KM
@@ -600,6 +605,21 @@ def build() -> None:
             if len(pts2) >= 2:
                 rivers.append({"name": name, "rank": rank, "pts": [round(v, 2) for p in pts2 for v in p]})
 
+    lakes = []
+    for r in top.get("rivers") or []:
+        if r.get("kind") != "meer, plas" or r.get("name") not in RANDMEREN_LAKES:
+            continue
+        rings = []
+        for ring in r.get("lines") or []:
+            pts = [proj(lon, lat) for lon, lat in ring]
+            if len(pts) < 4:
+                continue
+            pts2 = simplify(pts, SIMPLIFY_KM * 0.7)
+            if len(pts2) >= 4:
+                rings.append([round(v, 2) for p in pts2 for v in p])
+        if rings:
+            lakes.append({"name": r["name"], "rings": rings})
+
     cover_table = [{"id": 0, "key": "none", "name": "None", "rule": "Water, foreign land, or no Dutch land samples."}] + [
         {"id": cid, "key": key, "name": name, "color": color, "rule": rule}
         for cid, key, name, color, rule in COVER
@@ -632,6 +652,7 @@ def build() -> None:
             "states": states_out,
             "counties": [{"geoid": m["geoid"], "name": m["name"]} for m in munis],
             "rivers": rivers,
+            "lakes": lakes,
         },
     )
     save_interim(

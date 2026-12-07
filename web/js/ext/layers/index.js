@@ -14,7 +14,7 @@ const TOGGLES = [
   { id: "roads", label: "Roads", icon: "t-road", def: true, title: "Motorways and main roads (Kadaster TOP250NL, as map art)", layers: ["roads"] },
   { id: "rail", label: "Railways", icon: "t-rail", def: true, title: "Passenger and freight-only rail lines (Kadaster TOP250NL, as map art)", layers: ["rail"] },
   { id: "hubs", label: "Ports & airports", icon: "d-harbor", def: true, title: "Seaports and airports (CBS statistics)", layers: ["hubs"] },
-  { id: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Dutch National Parks, Ramsar wetlands and research universities", layers: ["wonders", "protected", "plates"] },
+  { id: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Dutch National Parks, Ramsar wetlands, research universities and iconic landmarks", layers: ["wonders", "protected", "plates"] },
 ];
 
 export function install(app) {

@@ -33,6 +33,14 @@ export const WONDER_MOTIF_BY_ID = {
   "park-de-maasduinen": "desert", "park-grenspark-de-zoom-kalmthoutse-heide": "forest",
   "park-dwingelderveld": "forest", "park-sallandse-heuvelrug": "forest", "park-de-meinweg": "forest",
   "park-de-groote-peel": "forest",
+  // Curated Dutch Icons (Landmarks)
+  "landmark-asml": "chipfab",
+  "landmark-keukenhof": "tulips",
+  "landmark-kinderdijk": "windmill",
+  "landmark-maeslantkering": "barrier",
+  "landmark-oosterscheldekering": "barrier",
+  "landmark-afsluitdijk": "dam",
+  "landmark-vredespaleis": "palace",
   // US legacy entries preserved harmlessly
   "nps-GRCA": "canyon", "nps-ZION": "canyon",
   "nps-ROMO": "peak", "nps-GLAC": "peak", "nps-GRTE": "peak", "nps-YOSE": "peak",

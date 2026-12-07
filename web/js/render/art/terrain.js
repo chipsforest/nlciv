@@ -164,7 +164,7 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   const owner = w.raw.owner;
   const groups = new Map(); // family key → cells
   for (const i of cells) {
-    if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
+    if (w.water[i] || isFieldCell(w, i, Rpx) || isTulipCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
     const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
     let list = groups.get(key);
     if (!list) groups.set(key, (list = []));
@@ -452,6 +452,25 @@ const FIELD_REF_R = 25; // hex radius (km) the field art was drawn for; fields a
 const FIELD_TILE_MAX_PX = 2048;
 const FIELD_ALPHA = { far: 0.6, mid: 0.9, near: 1, close: 1 };
 
+/** Bollenstreek municipalities (Lisse, Hillegom, Teylingen, Noordwijk): painted with colorful striped tulip rows. */
+const BOLLENSTREEK_GEOIDS = new Set(["GM0553", "GM0534", "GM1525", "GM0575"]);
+const tulipCellCache = new WeakMap();
+function isTulipCell(w, i, Rpx) {
+  if (w.water[i] || w.raw.owner[i] < 0) return false;
+  let set = tulipCellCache.get(w);
+  if (!set) {
+    const counties = w.raw.counties || [];
+    set = new Set();
+    for (let idx = 0; idx < counties.length; idx++) {
+      if (BOLLENSTREEK_GEOIDS.has(counties[idx]?.geoid)) set.add(idx);
+    }
+    tulipCellCache.set(w, set);
+  }
+  if (!set.has(w.raw.county[i])) return false;
+  const city = w.cityByCell.get(i);
+  return !city || cityIsDot(city, Rpx);
+}
+
 /** Cells that get the field patchwork: cropland on flat or hilly ground, not under a full city tile. */
 function isFieldCell(w, i, Rpx) {
   if (w.cover[i] !== COVER.CROP || w.relief[i] > 1 || w.water[i]) return false;
@@ -479,30 +498,47 @@ function fieldRegion(w, i) {
 
 function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
   const groups = new Map();
+  const tulipGroups = new Map();
   for (const i of cells) {
-    if (!isFieldCell(w, i, Rpx)) continue;
+    const tulip = isTulipCell(w, i, Rpx);
+    if (!tulip && !isFieldCell(w, i, Rpx)) continue;
     const reg = fieldRegion(w, i);
     const key = reg.key + (w.raw.owner[i] === FOREIGN ? "|f" : "");
-    let gr = groups.get(key);
-    if (!gr) groups.set(key, (gr = { reg, foreign: key.endsWith("|f"), cells: [] }));
+    const tgt = tulip ? tulipGroups : groups;
+    let gr = tgt.get(key);
+    if (!gr) tgt.set(key, (gr = { reg, foreign: key.endsWith("|f"), cells: [] }));
     gr.cells.push(i);
   }
-  if (!groups.size) return;
+  if (!groups.size && !tulipGroups.size) return;
   // Pattern pixels per km: the power-of-two bucket of the zoom, capped so the tile canvas stays small.
   const kk = w.grid.R / FIELD_REF_R, TK = FIELD_T * kk; // tile size in km
   let sb = 2 ** Math.round(Math.log2(s));
   while (TK * sb * dpr > FIELD_TILE_MAX_PX && sb > 1 / 64) sb /= 2;
   const dpx = sb * dpr;
   const base = FIELD_ALPHA[lod] ?? 1;
-  const pat = makePattern(ctx, `terrain-fields@${base}@${kk}`, TK * sb, dpr, bakedAlpha(base, (g, size) => {
-    g.scale(size / FIELD_T, size / FIELD_T);
-    paintFieldTile(g, dpx * kk);
-  }));
-  for (const { reg, foreign, cells: list } of groups.values()) {
-    pat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
-    ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
-    ctx.fillStyle = pat;
-    ctx.fill(hexRunsPath(w.grid, list));
+  if (groups.size) {
+    const pat = makePattern(ctx, `terrain-fields@${base}@${kk}`, TK * sb, dpr, bakedAlpha(base, (g, size) => {
+      g.scale(size / FIELD_T, size / FIELD_T);
+      paintFieldTile(g, dpx * kk);
+    }));
+    for (const { reg, foreign, cells: list } of groups.values()) {
+      pat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
+      ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
+      ctx.fillStyle = pat;
+      ctx.fill(hexRunsPath(w.grid, list));
+    }
+  }
+  if (tulipGroups.size) {
+    const tpat = makePattern(ctx, `terrain-tulips@${base}@${kk}`, TK * sb, dpr, bakedAlpha(base, (g, size) => {
+      g.scale(size / FIELD_T, size / FIELD_T);
+      paintTulipTile(g, dpx * kk);
+    }));
+    for (const { reg, foreign, cells: list } of tulipGroups.values()) {
+      tpat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
+      ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
+      ctx.fillStyle = tpat;
+      ctx.fill(hexRunsPath(w.grid, list));
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -513,6 +549,42 @@ const CROPS = [
   ["#d9cc98", 1], ["#a97f50", 1], ["#8d6a45", 0.8], ["#b4bf62", 1.2],
 ].map(([c, wgt]) => [C(c), wgt]);
 const CROP_W = CROPS.map((c) => c[1]);
+
+const TULIP_BANDS = ["#d9344a", "#f4c63d", "#a63a92", "#ef7428", "#ec6ea0", "#f3ede0", "#598a32"];
+
+/** Seamless tile of vibrant Bollenstreek bulb field strips (crimson, yellow, purple, orange, pink, cream, foliage). */
+function paintTulipTile(g, dpx) {
+  const r = rng(7129);
+  const T = FIELD_T, px = 1 / dpx;
+  g.fillStyle = "#6c8044";
+  g.fillRect(0, 0, T, T);
+  const lane = Math.max(0.4, px * 1.0);
+  for (let x = 0; x < T; ) {
+    let cw = 15 + r() * 16;
+    if (T - x - cw < 9) cw = T - x;
+    for (let y = 0; y < T; ) {
+      let rh = 12 + r() * 18;
+      if (T - y - rh < 8) rh = T - y;
+      const fx = x + lane / 2, fy = y + lane / 2, fw = cw - lane, fh = rh - lane;
+      const horiz = fw > fh ? r() < 0.75 : r() < 0.25;
+      const span = horiz ? fh : fw;
+      const bands = Math.max(2, Math.min(6, Math.round(span / 4.2)));
+      const step = span / bands;
+      for (let b = 0; b < bands; b++) {
+        // Alternate foliage green strips with colorful tulip rows so plots read as cultivated bulb beds.
+        const col = r() < 0.18 ? "#598a32" : TULIP_BANDS[Math.floor(r() * (TULIP_BANDS.length - 1))];
+        g.fillStyle = col;
+        if (horiz) g.fillRect(fx, fy + b * step, fw, step + 0.15);
+        else g.fillRect(fx + b * step, fy, step + 0.15, fh);
+      }
+      g.strokeStyle = "rgba(60, 48, 22, 0.35)";
+      g.lineWidth = Math.max(px, 0.2);
+      g.strokeRect(fx, fy, fw, fh);
+      y += rh;
+    }
+    x += cw;
+  }
+}
 
 /** One seamless tile of fields, painted in km (dpx = device px per km): lanes between fields, furrows, windbreaks. */
 function paintFieldTile(g, dpx) {

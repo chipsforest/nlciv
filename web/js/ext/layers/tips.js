@@ -78,6 +78,9 @@ export const tips = {
       lines.push(`${esc(k)} · #${esc(x.rank)} by enrollment`);
       if (mt.enrollment != null) lines.push(`<b>${int(mt.enrollment)}</b> students (DUO ${esc(mt.enrollment_year)})`);
       else lines.push("Distance university (Open Universiteit)");
+    } else if (x.kind === "landmark") {
+      lines.push(mt.subtitle ? esc(mt.subtitle) : `${esc(k)} · ${esc(mt.unit_type || "Dutch Landmark")}`);
+      if (mt.fact) lines.push(esc(mt.fact));
     } else {
       const what = mt.unit_type || "Protected area";
       lines.push(`${esc(k)} · #${esc(x.rank)} by area (${esc(what)})`);

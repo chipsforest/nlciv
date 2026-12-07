@@ -144,6 +144,8 @@ def _rules(wo_year: int) -> list[dict]:
         {"id": "research_university", "kind": "university", "year": wo_year,
          "text": f"All 14 funded Dutch research universities (universiteiten, DUO WO study year {wo_year}), ranked by regular "
                  "degree enrollment (Open Universiteit has no regular campus headcount in the DUO table and ranks last)."},
+        {"id": "dutch_landmark", "kind": "landmark", "curated": True, "year": 2025,
+         "text": "Curated landmarks showcasing iconic Dutch technology, horticulture, diplomacy, and flood-defense engineering."},
     ]
 
 
@@ -270,6 +272,110 @@ def research_universities(loc: Locator, unis: list[dict], year: int) -> list[dic
     return out
 
 
+DUTCH_LANDMARKS = [
+    {
+        "id": "landmark-asml",
+        "name": "ASML Headquarters",
+        "short": "ASML",
+        "lon": 5.4050,
+        "lat": 51.4044,
+        "municipality": "GM0861",  # Veldhoven
+        "subtitle": "EUV semiconductor lithography campus · Veldhoven",
+        "fact": "Europe's most valuable technology company; sole producer of extreme-ultraviolet (EUV) microchip scanners worldwide.",
+        "unit_type": "Tech Icon",
+    },
+    {
+        "id": "landmark-keukenhof",
+        "name": "Keukenhof Gardens",
+        "short": "Keukenhof",
+        "lon": 4.5467,
+        "lat": 52.2697,
+        "municipality": "GM0553",  # Lisse
+        "subtitle": "Heart of the tulip Bollenstreek · Lisse",
+        "fact": "7 million spring flower bulbs across 32 hectares, surrounded by historic coastal bulb fields.",
+        "unit_type": "Horticulture",
+    },
+    {
+        "id": "landmark-kinderdijk",
+        "name": "Kinderdijk Windmills",
+        "short": "Kinderdijk",
+        "lon": 4.6361,
+        "lat": 51.8833,
+        "municipality": "GM1978",  # Molenlanden
+        "subtitle": "UNESCO 19 polder windmills · Molenlanden",
+        "fact": "18th-century system of brick windmills, boezem reservoirs and pumping stations draining the Alblasserwaard.",
+        "unit_type": "UNESCO Heritage",
+    },
+    {
+        "id": "landmark-maeslantkering",
+        "name": "Maeslantkering",
+        "short": "Maeslantkering",
+        "lon": 4.1636,
+        "lat": 51.9552,
+        "municipality": "GM0599",  # Rotterdam (Hoek van Holland)
+        "subtitle": "Delta Works storm surge barrier · Nieuwe Waterweg",
+        "fact": "Twin 210-metre floating steel sector gates defending Rotterdam and South Holland from North Sea storm surges.",
+        "unit_type": "Water Engineering",
+    },
+    {
+        "id": "landmark-oosterscheldekering",
+        "name": "Oosterscheldekering",
+        "short": "Oosterschelde Barrier",
+        "lon": 3.7022,
+        "lat": 51.6305,
+        "subtitle": "Crown jewel of the Delta Works · Zeeland",
+        "fact": "9 km barrier with 62 steel sluice gates between Schouwen-Duiveland and Noord-Beveland.",
+        "unit_type": "Water Engineering",
+    },
+    {
+        "id": "landmark-afsluitdijk",
+        "name": "Afsluitdijk",
+        "short": "Afsluitdijk",
+        "lon": 5.2036,
+        "lat": 53.0056,
+        "subtitle": "32 km Zuiderzee closure dam · Wadden & IJsselmeer",
+        "fact": "Completed in 1932, sealing the Zuiderzee into freshwater IJsselmeer and enabling the Flevoland polders.",
+        "unit_type": "Water Engineering",
+    },
+    {
+        "id": "landmark-vredespaleis",
+        "name": "Peace Palace (Vredespaleis)",
+        "short": "Peace Palace",
+        "lon": 4.2956,
+        "lat": 52.0866,
+        "municipality": "GM0518",  # Den Haag
+        "subtitle": "International Court of Justice · Den Haag",
+        "fact": "Home to the UN International Court of Justice and Permanent Court of Arbitration since 1913.",
+        "unit_type": "Diplomacy",
+    },
+]
+
+
+def dutch_landmarks(loc: Locator) -> list[dict]:
+    out = []
+    for rank, lm in enumerate(DUTCH_LANDMARKS, 1):
+        pos = _place(loc, lm["lon"], lm["lat"], municipality=lm.get("municipality"), rings=8)
+        if not pos:
+            continue
+        out.append({
+            "id": lm["id"],
+            "name": lm["name"],
+            "short": lm["short"],
+            "kind": "landmark",
+            "rule": "dutch_landmark",
+            "rank": rank,
+            "metrics": {
+                "subtitle": lm["subtitle"],
+                "fact": lm["fact"],
+                "unit_type": lm["unit_type"],
+            },
+            **pos,
+            "cells": None,
+            "curated": True,
+        })
+    return out
+
+
 def build() -> None:
     world = load_interim("_world")
     loc = Locator(world)
@@ -283,6 +389,7 @@ def build() -> None:
         national_parks(loc, nl.get("parks") or [])
         + major_wetlands(loc, wet)
         + research_universities(loc, nl.get("universities") or [], wo_year)
+        + dutch_landmarks(loc)
     )
     total_students = sum(u.get("enrollment") or 0 for u in nl.get("universities") or [])
     total_park_km2 = round(sum((p.get("hectares") or 0) / 100 for p in nl.get("parks") or []), 1)

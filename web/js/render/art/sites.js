@@ -479,7 +479,7 @@ export const WONDER_KINDS = {
 export const WONDER_MOTIFS = {
   natural: ["peak", "canyon", "forest", "desert", "geyser", "coast", "bridge", "dam", "arch", "obelisk"],
   university: ["hall", "redhall", "spire"],
-  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial"],
+  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace"],
 };
 export const MOTIF_LABELS = {
   peak: "Snow peak", canyon: "Canyon", forest: "Forest", desert: "Desert", geyser: "Hot springs & geysers", coast: "Coast & lighthouse",
@@ -487,6 +487,7 @@ export const MOTIF_LABELS = {
   spire: "Bell tower", statue: "Statue", mission: "Mission", gantry: "Launch tower", mound: "Earth mound", adobe: "Pueblo",
   ballpark: "Ballpark", brickhall: "Brick hall", rotunda: "Rotunda", carved: "Carved mountain", quarter: "Old quarter",
   flight: "First flight", spike: "Golden spike", memorial: "Memorial arch",
+  chipfab: "EUV lithography fab", tulips: "Tulip gardens", windmill: "Polder windmills", barrier: "Storm surge barrier", palace: "Peace Palace",
 };
 const FALLBACK = { natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"] };
 
@@ -1251,6 +1252,136 @@ function paintSpike(g, upx) {
   g.fillRect(0.32, -0.96, 0.03, 0.9);
 }
 
+function paintChipFab(g, upx) {
+  // Cleanroom campus base + glowing silicon wafer emblem + EUV optics arc (ASML)
+  poly(g, [-0.9, 0.34, -0.9, -0.14, 0.9, -0.14, 0.9, 0.34]);
+  fillInk(g, upx, "#dce4ec", 1);
+  g.fillStyle = "#5c7ca6";
+  g.fillRect(-0.84, -0.04, 1.68, 0.14); // glass cleanroom band
+  g.fillStyle = "#2b4263";
+  for (let x = -0.74; x <= 0.68; x += 0.28) g.fillRect(x, -0.02, 0.18, 0.11);
+  // Roof cleanroom modules
+  poly(g, [-0.72, -0.14, -0.72, -0.34, -0.22, -0.34, -0.22, -0.14]);
+  fillInk(g, upx, "#eef3f8", 0.9);
+  poly(g, [0.22, -0.14, 0.22, -0.34, 0.72, -0.34, 0.72, -0.14]);
+  fillInk(g, upx, "#eef3f8", 0.9);
+  // Iridescent silicon wafer rising behind cleanroom + EUV beam
+  g.beginPath(); g.arc(0, -0.66, 0.42, 0, TAU);
+  fillInk(g, upx, "#365f96", 1.1);
+  g.strokeStyle = "rgba(148, 224, 255, 0.85)";
+  g.lineWidth = Math.max(0.9 / upx, 0.032);
+  for (let x = -0.28; x <= 0.28; x += 0.14) {
+    const hh = Math.sqrt(Math.max(0, 0.36 * 0.36 - x * x));
+    g.beginPath(); g.moveTo(x, -0.66 - hh); g.lineTo(x, -0.66 + hh); g.stroke();
+  }
+  for (let y = -0.94; y <= -0.38; y += 0.14) {
+    const ww = Math.sqrt(Math.max(0, 0.36 * 0.36 - (y + 0.66) ** 2));
+    g.beginPath(); g.moveTo(-ww, y); g.lineTo(ww, y); g.stroke();
+  }
+  g.fillStyle = "#8ce8ff";
+  g.beginPath(); g.arc(0, -0.66, 0.08, 0, TAU); g.fill();
+}
+
+function paintTulips(g, upx) {
+  // Lush garden plinth with striped bulb rows and iconic large Dutch tulip blossoms
+  g.beginPath(); g.ellipse(0, 0.24, 0.94, 0.28, 0, 0, TAU);
+  fillInk(g, upx, "#588c34", 0.9);
+  const beds = [["#d9344a", -0.66, 0.16], ["#f4c63d", -0.22, 0.22], ["#a63a92", 0.22, 0.22], ["#ef7428", 0.66, 0.16]];
+  for (const [col, bx, by] of beds) {
+    g.fillStyle = col;
+    g.beginPath(); g.ellipse(bx, by, 0.18, 0.09, 0, 0, TAU); g.fill();
+  }
+  // Three stylized tall tulips (gold left, crimson center hero, magenta right)
+  const blooms = [[-0.44, -0.62, 0.82, "#f4c63d"], [0.44, -0.58, 0.82, "#b542a0"], [0, -0.92, 1.05, "#e0344c"]];
+  g.strokeStyle = "#3f7426";
+  g.lineWidth = Math.max(1.4 / upx, 0.055);
+  for (const [tx, ty] of blooms) {
+    g.beginPath(); g.moveTo(tx, 0.16); g.lineTo(tx, ty + 0.16); g.stroke();
+  }
+  for (const [tx, ty, sc, col] of blooms) {
+    g.save(); g.translate(tx, ty); g.scale(sc, sc);
+    g.beginPath();
+    g.moveTo(-0.22, -0.18); g.quadraticCurveTo(-0.26, 0.22, 0, 0.24);
+    g.quadraticCurveTo(0.26, 0.22, 0.22, -0.18);
+    g.lineTo(0.08, -0.04); g.lineTo(0, -0.24); g.lineTo(-0.08, -0.04);
+    g.closePath();
+    fillInk(g, upx, col, 1);
+    g.restore();
+  }
+}
+
+function paintWindmill(g, upx) {
+  // Classic octagonal Kinderdijk drainage windmill beside water + smaller companion mill silhouette
+  g.beginPath(); g.ellipse(0, 0.28, 0.9, 0.18, 0, 0, TAU);
+  g.fillStyle = "#3c85b8"; g.fill();
+  poly(g, [-0.76, 0.26, -0.68, -0.2, -0.54, -0.2, -0.46, 0.26]);
+  fillInk(g, upx, "#7d5438", 0.8);
+  // Hero mill body
+  poly(g, [-0.14, 0.34, 0.02, -0.62, 0.34, -0.62, 0.5, 0.34]);
+  fillInk(g, upx, "#94643f", 1.1);
+  // Thatched cap
+  g.beginPath(); g.moveTo(0.0, -0.62); g.quadraticCurveTo(0.18, -0.92, 0.36, -0.62); g.closePath();
+  fillInk(g, upx, "#52422e", 1);
+  // Four lattice sails
+  g.save();
+  g.translate(0.18, -0.58);
+  g.rotate(0.68);
+  g.strokeStyle = "#f2ebda";
+  g.lineWidth = Math.max(1.6 / upx, 0.06);
+  g.beginPath();
+  g.moveTo(-0.62, 0); g.lineTo(0.62, 0);
+  g.moveTo(0, -0.62); g.lineTo(0, 0.62);
+  g.stroke();
+  g.strokeStyle = "#3a2c1c";
+  g.lineWidth = Math.max(0.8 / upx, 0.028);
+  for (const ang of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    g.save(); g.rotate(ang);
+    g.strokeRect(0.12, 0.01, 0.48, 0.11);
+    g.restore();
+  }
+  g.restore();
+}
+
+function paintBarrier(g, upx) {
+  // Coastal water + massive concrete piers & twin curved steel storm-surge gates
+  g.beginPath(); g.ellipse(0, 0.24, 0.94, 0.24, 0, 0, TAU);
+  g.fillStyle = "#367fb4"; g.fill();
+  for (const x of [-0.62, 0, 0.62]) {
+    poly(g, [x - 0.12, 0.28, x - 0.09, -0.62, x + 0.09, -0.62, x + 0.12, 0.28]);
+    fillInk(g, upx, "#b7bec4", 1);
+  }
+  // Curved white steel trusses / Maeslant-style arms spanning across the piers
+  g.strokeStyle = "#eef2f5";
+  g.lineWidth = Math.max(2.0 / upx, 0.09);
+  g.beginPath();
+  g.moveTo(-0.68, -0.34); g.quadraticCurveTo(-0.31, -0.56, 0.0, -0.18);
+  g.moveTo(0.68, -0.34); g.quadraticCurveTo(0.31, -0.56, 0.0, -0.18);
+  g.stroke();
+  g.strokeStyle = "#2b3948";
+  g.lineWidth = Math.max(1.0 / upx, 0.04);
+  g.beginPath();
+  g.moveTo(-0.62, -0.18); g.lineTo(0.62, -0.18);
+  g.stroke();
+}
+
+function paintPalace(g, upx) {
+  // Neo-Renaissance red-brick Peace Palace facade with pitched roofs and tall bell-tower spire
+  poly(g, [-0.84, 0.34, -0.84, -0.22, 0.84, -0.22, 0.84, 0.34]);
+  fillInk(g, upx, "#b05344", 1);
+  // Steep slate roof
+  poly(g, [-0.88, -0.22, -0.7, -0.54, 0.7, -0.54, 0.88, -0.22]);
+  fillInk(g, upx, "#3a4654", 1);
+  // Tall clock tower on left-center
+  poly(g, [-0.36, 0.34, -0.36, -0.86, -0.06, -0.86, -0.06, 0.34]);
+  fillInk(g, upx, "#be5c4c", 1);
+  poly(g, [-0.38, -0.86, -0.21, -1.32, -0.04, -0.86]);
+  fillInk(g, upx, "#3a4654", 1);
+  // Pale stone arches & windows
+  g.fillStyle = "#e8dfc8";
+  g.fillRect(-0.26, -0.76, 0.1, 0.12);
+  for (let x = -0.66; x <= 0.66; x += 0.26) g.fillRect(x - 0.04, -0.04, 0.08, 0.24);
+}
+
 const MOTIF_PAINT = {
   peak: paintPeak,
   canyon: paintCanyon, forest: paintForest, desert: paintDesert, geyser: paintGeyser, coast: paintCoast, bridge: paintBridge,
@@ -1264,6 +1395,7 @@ const MOTIF_PAINT = {
   statue: paintStatue, mission: paintMission, gantry: paintGantry, mound: paintMound, adobe: paintAdobe,
   ballpark: paintBallpark, brickhall: paintBrickHall, carved: paintCarved, quarter: paintQuarter, flight: paintFlight,
   spike: paintSpike,
+  chipfab: paintChipFab, tulips: paintTulips, windmill: paintWindmill, barrier: paintBarrier, palace: paintPalace,
 };
 
 // --- plaques --------------------------------------------------------------------------------------------------------

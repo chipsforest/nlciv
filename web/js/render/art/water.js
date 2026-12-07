@@ -802,6 +802,68 @@ function ribbon(P, p, halfWidth) {
   P.closePath();
 }
 
+const borderLakesCache = new WeakMap();
+function prepBorderLakes(w) {
+  let list = borderLakesCache.get(w);
+  if (list) return list;
+  list = [];
+  for (const lk of w.raw?.lakes || []) {
+    if (!lk.rings?.length) continue;
+    const path = new Path2D();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of lk.rings) {
+      if (r.length < 6) continue;
+      path.moveTo(r[0], r[1]);
+      for (let k = 0; k < r.length; k += 2) {
+        const x = r[k], y = r[k + 1];
+        if (k) path.lineTo(x, y);
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      path.closePath();
+    }
+    list.push({ path, bbox: [x0, y0, x1, y1] });
+  }
+  borderLakesCache.set(w, list);
+  return list;
+}
+
+function drawBorderLakes(ctx, w, { s, Rpx, lens }) {
+  const lakes = prepBorderLakes(w);
+  if (!lakes.length) return;
+  const view = visibleRect(ctx);
+  const padKm = 4 / s;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const lk of lakes) {
+    if (view && (lk.bbox[2] < view[0] - padKm || lk.bbox[0] > view[2] + padKm || lk.bbox[3] < view[1] - padKm || lk.bbox[1] > view[3] + padKm)) continue;
+    if (lens) {
+      ctx.fillStyle = "rgba(48, 118, 170, 0.78)";
+      ctx.fill(lk.path, "evenodd");
+      ctx.strokeStyle = "rgba(225, 240, 245, 0.5)";
+      ctx.lineWidth = Math.max(0.8, Math.min(1.8, Rpx * 0.05)) / s;
+      ctx.stroke(lk.path);
+    } else {
+      ctx.strokeStyle = "rgba(38, 52, 30, 0.42)";
+      ctx.lineWidth = 2.4 / s;
+      ctx.stroke(lk.path);
+      ctx.strokeStyle = "rgba(199, 192, 147, 0.78)";
+      ctx.lineWidth = 1.4 / s;
+      ctx.stroke(lk.path);
+      ctx.fillStyle = LAKE_CSS;
+      ctx.fill(lk.path, "evenodd");
+      // Keep narrow Randmeren straits (Nijkerkernauw, Drontermeer) legible even when zoomed out.
+      ctx.strokeStyle = LAKE_CSS;
+      ctx.lineWidth = Math.max(0.85, Math.min(1.6, Rpx * 0.06)) / s;
+      ctx.stroke(lk.path);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const R = w.grid?.R ?? (Rpx && s ? Rpx / s : 25);
   Rpx = Rpx ?? R * s;
@@ -811,6 +873,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
     const q = pendingShore;
     drawShore(ctx, w, q.cells, { ...q.opts, s, Rpx, lod, lens });
   }
+  drawBorderLakes(ctx, w, { s, Rpx, lens });
   const rivers = prepRivers(w);
   const view = visibleRect(ctx);
   ctx.lineJoin = "round";
