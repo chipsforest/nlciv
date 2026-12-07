@@ -580,7 +580,7 @@ async function main() {
     afterSelect();
   }
 
-  const VILLAGE_HEX_PX = 42;
+  const VILLAGE_HEX_PX = 68;
   function selectVillage(v, { fly = false } = {}) {
     if (!v) return clearSelection();
     state.selectedVillage = v;

@@ -1,16 +1,16 @@
 // Screen-space rendering and greedy label placement for Dutch dorpen (Kadaster BAG woonplaatsen).
 // Runs alongside drawBanners so village dots and labels yield collision space to city banners and each other.
 
-const MAX_DRAWN = 75;
-const GAP = 5;
+const MAX_DRAWN = 28;
+const GAP = 18;
 
-/** Population floor by hex radius in screen css px; keeps the national overview clean and reveals finer dorpen on zoom. */
+/** Population floor by hex radius (150 px = max zoom): dorpen stay hidden until deep zoom into an area. */
 export function villagePopFloor(Rpx) {
-  if (Rpx < 11.5) return Infinity;
-  if (Rpx < 17) return 12000;
-  if (Rpx < 26) return 3500;
-  if (Rpx < 39) return 1000;
-  return 0;
+  if (Rpx < 36) return Infinity; // country, province, and city-level overview stay clutter-free
+  if (Rpx < 52) return 20000;    // large towns only (e.g. Veenendaal, Baarn, Volendam, Nieuw-Vennep)
+  if (Rpx < 72) return 7500;     // medium dorpen (e.g. Abcoude, Wormerveer, Weesp)
+  if (Rpx < 95) return 2000;     // smaller dorpen (e.g. Giethoorn)
+  return 0;                      // close neighborhood zoom: all hamlets & woonplaatsen
 }
 
 const overlaps = (placed, r) =>
@@ -63,7 +63,7 @@ export function drawVillages(ctx, cam, w, state, bannerHits = []) {
     const isSel = sel === v;
     const isHov = hov === v;
     const r = isSel ? 4.2 : isHov ? 3.8 : v.pop >= 15000 ? 3.2 : v.pop >= 3500 ? 2.7 : 2.3;
-    const dotRect = { x: sx - r - 4, y: sy - r - 4, w: (r + 4) * 2, h: (r + 4) * 2 };
+    const dotRect = { x: sx - r - 10, y: sy - r - 10, w: (r + 10) * 2, h: (r + 10) * 2 };
     if (!pinned && overlaps(placed, dotRect)) return;
 
     const bold = isSel || isHov || v.pop >= 15000;
