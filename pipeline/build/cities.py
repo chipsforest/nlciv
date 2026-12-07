@@ -55,21 +55,21 @@ def display_name(official: str) -> str:
     return DISPLAY_NAME.get(name, name)
 
 
-def urban_core_coords(
+def urban_core_choice(
     muni_name: str,
     wpls: list[dict],
     wijken: list[dict],
     wijk_pop: dict[str, int],
     fallback: tuple[float, float],
-) -> tuple[float, float]:
-    """(lon, lat) of the municipality's primary urban core (`woonplaats`), weighted by populated CBS `wijken`.
+) -> tuple[str | None, tuple[float, float]]:
+    """(primary_woonplaats, (lon, lat)) of the municipality's primary urban core (`woonplaats`), weighted by populated CBS `wijken`.
 
     Matches `woonplaats` sharing the municipality name first (else the most populous `woonplaats`), then takes the
     population-weighted centroid of its assigned `wijken` so merged or coastal municipalities anchor on their true
     urban core rather than Annexed rural wings or water.
     """
     if not wpls or not wijken or not wijk_pop:
-        return fallback
+        return None, fallback
     by_wpl: dict[str, list[tuple[int, float, float]]] = {w["name"]: [] for w in wpls}
     cos_lat = math.cos(math.radians(fallback[1]))
     for wk in wijken:
@@ -94,12 +94,23 @@ def urban_core_coords(
     if chosen is None:
         populated = [wn for wn, pts in by_wpl.items() if pts]
         if not populated:
-            return fallback
+            return None, fallback
         chosen = max(populated, key=lambda wn: sum(p for p, _, _ in by_wpl[wn]))
 
     pts = by_wpl[chosen]
     tot = sum(p for p, _, _ in pts)
-    return round(sum(p * lo for p, lo, _ in pts) / tot, 5), round(sum(p * la for p, _, la in pts) / tot, 5)
+    return chosen, (round(sum(p * lo for p, lo, _ in pts) / tot, 5), round(sum(p * la for p, _, la in pts) / tot, 5))
+
+
+def urban_core_coords(
+    muni_name: str,
+    wpls: list[dict],
+    wijken: list[dict],
+    wijk_pop: dict[str, int],
+    fallback: tuple[float, float],
+) -> tuple[float, float]:
+    """(lon, lat) of the municipality's primary urban core (`woonplaats`), weighted by populated CBS `wijken`."""
+    return urban_core_choice(muni_name, wpls, wijken, wijk_pop, fallback)[1]
 
 
 def select_cities(pops: dict[str, int], province_of: dict[str, str], provinces: list[str]) -> dict[str, str]:

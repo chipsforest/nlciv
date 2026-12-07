@@ -61,6 +61,13 @@ export function showCityTooltip(mx, my, city) {
   show(mx, my, `<b>${esc(city.full)}</b><br><span class="muted">Click to open the city</span>`);
 }
 
+export function showVillageTooltip(mx, my, v, stateName) {
+  const pop = v.pop > 0 ? ` <span class="muted">· ~${popShort(v.pop)}</span>` : "";
+  const where = v.city ? `${esc(v.muni)} · ${esc(stateName)}` : v.muni === v.name ? esc(stateName) : `${esc(v.muni)}, ${esc(stateName)}`;
+  const hint = v.city ? `Click to open ${esc(v.muni)}` : `Click to open ${esc(stateName)}`;
+  show(mx, my, `<b>${esc(v.name)}</b>${pop}<br>${where}<br><span class="muted">${hint}</span>`);
+}
+
 function show(mx, my, html) {
   const t = el();
   t.innerHTML = html;

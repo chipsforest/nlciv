@@ -2,8 +2,9 @@ import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
+import { drawVillages } from "./render/villages.js";
 import { renderTopbar } from "./ui/topbar.js";
-import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
+import { showCellTooltip, showCityTooltip, showVillageTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
 import { openStatePanel } from "./ui/statePanel.js";
@@ -36,7 +37,7 @@ async function loadJSON(name, optional = false) {
 
 // Optional data files (docs/DATA_CONTRACTS.md). Small map-layer files are fetched right after the first frame; the
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
-const EAGER_DATA = ["infrastructure", "wonders"];
+const EAGER_DATA = ["infrastructure", "wonders", "villages"];
 const DATA_NAME = /^[a-z0-9_-]+$/;
 
 // render/snapshot.js draws a whole view into any canvas; optional, with a local fallback.
@@ -59,6 +60,7 @@ async function main() {
   const w = prepareWorld(world, cities, { resources });
   const state = {
     cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: !!w.resources,
+    villages: null, showVillages: true, selectedVillage: null, hoverVillage: null,
     highlight: null, // {cells?, cities?, states?, resources?, dimOthers?, color?} (render/overlays.js)
     resourceFilter: null, // {types?: Set<typeId>, minValue?: number}
   };
@@ -81,6 +83,7 @@ async function main() {
   const cam = new Camera(world.width, world.height);
   let dpr = 1;
   let hits = [];
+  let villageHits = [];
   let queued = false;
   let userMoved = false;
   let gestureZoom = false; // a two-finger pinch is in progress: keep blitting the scaled cache, render at the end
@@ -246,6 +249,7 @@ async function main() {
     const d = isMobile() ? null : dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
     hits = drawBanners(ctx, cam, w, state, nation.yields, nation);
+    villageHits = drawVillages(ctx, cam, w, state, hits);
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMin: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
@@ -540,7 +544,8 @@ async function main() {
 
   function describeCanvas() {
     const parts = ["Hex map of the Netherlands", state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
-    if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
+    if (state.selectedVillage) parts.push(`${state.selectedVillage.name} selected`);
+    else if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
     else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
     canvas.setAttribute("aria-label", parts.join(", "));
   }
@@ -553,30 +558,47 @@ async function main() {
     onCity: (city) => selectCity(city, { fly: true }),
   });
 
-  function selectCity(city, { fly = true } = {}) {
+  function selectCity(city, { fly = true, keepVillage = false } = {}) {
     if (!city) return clearSelection();
     state.selectedCity = city;
     state.selectedState = null;
+    if (!keepVillage) state.selectedVillage = null;
     app.panels.city(city, panelCtx());
     if (fly && city.cell != null) focusCity(city);
     announce(`${city.name} selected. ${city.full || ""}`);
     afterSelect();
   }
 
-  function selectState(idx, { fly = false } = {}) {
+  function selectState(idx, { fly = false, keepVillage = false } = {}) {
     if (idx == null || !w.raw.states[idx]) return clearSelection();
     state.selectedCity = null;
     state.selectedState = idx;
+    if (!keepVillage) state.selectedVillage = null;
     app.panels.state(idx, panelCtx());
     if (fly) focusState(idx);
     announce(`${stateName(idx)} selected.`);
     afterSelect();
   }
 
+  const VILLAGE_HEX_PX = 42;
+  function selectVillage(v, { fly = false } = {}) {
+    if (!v) return clearSelection();
+    state.selectedVillage = v;
+    if (fly) {
+      const s = Math.min(cam.maxScale, Math.max(cam.scale, VILLAGE_HEX_PX / w.grid.R));
+      flyToVisible(v.x, v.y, s);
+    }
+    const parentCity = v.city ? cityById.get(v.city) : null;
+    if (parentCity) selectCity(parentCity, { fly: false, keepVillage: true });
+    else selectState(v.state, { fly: false, keepVillage: true });
+    announce(`${v.name}, ${v.muni} selected.`);
+  }
+
   function clearSelection() {
-    const had = state.selectedCity || state.selectedState != null;
+    const had = state.selectedCity || state.selectedState != null || state.selectedVillage != null;
     state.selectedCity = null;
     state.selectedState = null;
+    state.selectedVillage = null;
     app.panels.close();
     if (had) announce("Selection closed.");
     afterSelect();
@@ -679,8 +701,15 @@ async function main() {
     states: w.raw.states.map((s, i) => ({ name: states?.[i]?.name || s.name, abbr: s.abbr, population: states?.[i]?.population })),
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
+      else if (r.kind === "village") selectVillage(r.village, { fly: true });
       else selectState(r.index, { fly: true });
     },
+  });
+  events.on("data", ({ name, data }) => {
+    if (name !== "villages") return;
+    state.villages = data?.villages || [];
+    search.setVillages(state.villages);
+    requestDraw();
   });
 
   const toastEl = document.getElementById("toast");
@@ -749,7 +778,8 @@ async function main() {
     c.setTransform(1, 0, 0, 1, 0, 0);
     shareVignette(c, W, H, snap, k);
     c.setTransform(k, 0, 0, k, 0, 0);
-    drawBanners(c, snap, w, shot, nation.yields, nation);
+    const bannerHits = drawBanners(c, snap, w, shot, nation.yields, nation);
+    drawVillages(c, snap, w, shot, bannerHits);
     c.setTransform(1, 0, 0, 1, 0, 0);
     return true;
   }
@@ -859,9 +889,19 @@ async function main() {
   ui.addMapToggle = mapToggles.add;
   ui.mapToggles = mapToggles.list;
   ui.setMapToggle = mapToggles.set;
+  ui.addMapToggle({
+    id: "villages",
+    label: "Villages (Dorpen)",
+    icon: "pop",
+    def: true,
+    title: "Dutch towns & villages (Kadaster BAG woonplaatsen, visible when zoomed in)",
+    get: () => state.showVillages,
+    set: (on) => { state.showVillages = on; if (!on) state.hoverVillage = null; requestDraw(); },
+  });
 
   // --- input -----------------------------------------------------------------------------------------------------
   const hitCity = (mx, my) => hits.find((h) => mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h)?.city;
+  const hitVillage = (mx, my) => villageHits.find((h) => mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h)?.village || null;
   const cellAt = (mx, my) => w.grid.cellAt(...cam.toWorld(mx, my));
   // The resource icon under a screen point (css px), from where the cached static layer placed the icons.
   function hitResource(mx, my) {
@@ -928,12 +968,14 @@ async function main() {
 
   function hover(mx, my) {
     const city = hitCity(mx, my);
+    const village = city ? null : hitVillage(mx, my);
     const cell = cellAt(mx, my);
-    if (cell !== state.hoverCell) {
+    if (cell !== state.hoverCell || village !== state.hoverVillage) {
       state.hoverCell = cell;
+      state.hoverVillage = village;
       requestDraw();
     }
-    const lh = city ? null : hitLayer(mx, my);
+    const lh = city || village ? null : hitLayer(mx, my);
     let tip = null;
     if (lh && typeof lh.layer.tooltip === "function") {
       try {
@@ -943,6 +985,7 @@ async function main() {
       }
     }
     if (city) showCityTooltip(mx, my, city);
+    else if (village) showVillageTooltip(mx, my, village, stateName(village.state));
     else if (tip != null && tip !== "") showHtmlTooltip(mx, my, tip);
     else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources);
     else hideTooltip();
@@ -1016,7 +1059,8 @@ async function main() {
     // Resolve the target from the release position now; act once we know it was not a double click.
     const cell = cellAt(mx, my);
     const banner = hitCity(mx, my);
-    const lh = banner ? null : hitLayer(mx, my); // a layer's site wins over the city tile under it, not its banner
+    const village = banner ? null : hitVillage(mx, my);
+    const lh = banner || village ? null : hitLayer(mx, my); // a layer's site wins over the city tile under it, not its banner
     const city = banner || w.cityByCell.get(cell);
     const owner = cell >= 0 ? w.raw.owner[cell] : -1;
     const resource = hitResource(mx, my);
@@ -1041,7 +1085,9 @@ async function main() {
       if (!modes.mode && layerClick()) return;
       if (events.emit("mapclick", ev)) return;
       if (modes.mode && layerClick()) return;
-      if (city) selectCity(city);
+      if (banner) selectCity(banner);
+      else if (village) selectVillage(village, { fly: isMobile() });
+      else if (city) selectCity(city);
       else if (owner >= 0) {
         // On phones the bottom sheet would hide the state, so bring it into the visible part of the map.
         if (owner !== state.selectedState) selectState(owner, { fly: isMobile() });
@@ -1060,6 +1106,7 @@ async function main() {
   canvas.addEventListener("pointerleave", () => {
     if (pointers.size) return;
     state.hoverCell = -1;
+    state.hoverVillage = null;
     hideTooltip();
     requestDraw();
     if (events.has("hover")) emitHover(-1, null, null);

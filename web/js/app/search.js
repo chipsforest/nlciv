@@ -6,19 +6,20 @@ const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const MAX = 8;
 
 /**
- * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'state', city?, index?})}
+ * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'village'|'state', city?, village?, index?})}
  */
 export function initSearch(opts) {
   const input = document.getElementById("search-input");
   const box = document.getElementById("search-results");
-  if (!input || !box) return { focus() {}, close() {}, get isOpen() { return false; } };
+  if (!input || !box) return { focus() {}, close() {}, setVillages() {}, get isOpen() { return false; } };
   // The full placeholder only fits the wide search box; narrower ones say just "Search".
   const narrow = matchMedia("(max-width: 1120px)");
-  const setPlaceholder = () => (input.placeholder = narrow.matches ? "Search" : "Search cities & provinces");
+  const setPlaceholder = () => (input.placeholder = narrow.matches ? "Search" : "Search cities, dorpen & provinces");
   setPlaceholder();
   narrow.addEventListener?.("change", setPlaceholder);
 
   const entries = [];
+  const stateNames = (opts.states || []).map((s) => s?.name || "");
   for (const c of opts.cities || []) {
     entries.push({ kind: "city", city: c, name: c.name, n: norm(c.name), full: norm(c.full), pop: c.population || 0,
       sub: c.full || "", label: c.name });
@@ -28,6 +29,20 @@ export function initSearch(opts) {
     entries.push({ kind: "state", index, name: s.name, n: norm(s.name), full: norm(s.abbr), abbr: (s.abbr || "").toLowerCase(),
       pop: s.population || 0, sub: "Province", label: s.name });
   });
+
+  function setVillages(villages) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].kind === "village") entries.splice(i, 1);
+    }
+    for (const v of villages || []) {
+      const prov = stateNames[v.state] || "";
+      const sub = v.city ? `${v.muni} (city)` : prov ? `${v.muni}, ${prov}` : v.muni;
+      entries.push({
+        kind: "village", village: v, name: v.name, n: norm(v.name), full: norm(`${v.muni} ${prov}`),
+        pop: v.pop || 0, sub, label: v.name,
+      });
+    }
+  }
 
   let results = [];
   let sel = -1;
@@ -64,16 +79,17 @@ export function initSearch(opts) {
 
   function render() {
     if (!results.length) {
-      box.innerHTML = input.value.trim() ? `<div class="sr-empty">No city or province matches “${esc(input.value.trim())}”</div>` : "";
+      box.innerHTML = input.value.trim() ? `<div class="sr-empty">No city, dorp or province matches “${esc(input.value.trim())}”</div>` : "";
       box.hidden = !input.value.trim();
       input.setAttribute("aria-expanded", String(!box.hidden));
       input.removeAttribute("aria-activedescendant");
       if (!box.hidden) position();
       return;
     }
+    const villageDot = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.4" fill="currentColor" opacity="0.88"/></svg>';
     box.innerHTML = results
       .map((e, i) => `<div class="sr-item ${i === sel ? "sel" : ""}" role="option" id="sr-${i}" aria-selected="${i === sel}" data-i="${i}">
-        <span class="sr-ic">${e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : icon("pop", "🏙️", { size: 16 })}</span>
+        <span class="sr-ic">${e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : e.kind === "village" ? villageDot : icon("pop", "🏙️", { size: 16 })}</span>
         <span class="sr-main"><b>${esc(e.label)}</b><span class="sr-sub">${esc(e.sub)}</span></span>
         <span class="sr-pop">${e.pop ? popShort(e.pop) : ""}</span></div>`)
       .join("");
@@ -90,7 +106,13 @@ export function initSearch(opts) {
     close();
     input.value = "";
     input.blur();
-    opts.onPick(e.kind === "city" ? { kind: "city", city: e.city } : { kind: "state", index: e.index });
+    opts.onPick(
+      e.kind === "city"
+        ? { kind: "city", city: e.city }
+        : e.kind === "village"
+          ? { kind: "village", village: e.village }
+          : { kind: "state", index: e.index },
+    );
   }
 
   function close() {
@@ -159,6 +181,7 @@ export function initSearch(opts) {
       close();
       input.blur();
     },
+    setVillages,
     query,
     get isOpen() { return document.activeElement === input || !box.hidden; },
   };
