@@ -307,6 +307,28 @@ DUTCH_LANDMARKS = [
         "unit_type": "UNESCO Heritage",
     },
     {
+        "id": "landmark-zaanse-schans",
+        "name": "Zaanse Schans",
+        "short": "Zaanse Schans",
+        "lon": 4.8165,
+        "lat": 52.4730,
+        "municipality": "GM0479",  # Zaanstad
+        "subtitle": "Green wooden houses & windmills · Zaanstad",
+        "fact": "Historic open-air heritage neighbourhood along the Zaan preserving 17th–19th century green-timber houses and working windmills.",
+        "unit_type": "Heritage Village",
+    },
+    {
+        "id": "landmark-giethoorn",
+        "name": "Giethoorn",
+        "short": "Giethoorn",
+        "lon": 6.0793,
+        "lat": 52.7398,
+        "municipality": "GM1708",  # Steenwijkerland
+        "subtitle": "Canal village & thatched farms · Overijssel",
+        "fact": "Car-free peat-colony village connected by 170+ wooden arch bridges, punter canals and thatched farmhouses beside De Weerribben.",
+        "unit_type": "Canal Heritage",
+    },
+    {
         "id": "landmark-maeslantkering",
         "name": "Maeslantkering",
         "short": "Maeslantkering",

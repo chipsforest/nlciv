@@ -13,6 +13,8 @@ class DutchLandmarksTest(unittest.TestCase):
         self.assertIn("landmark-asml", ids)
         self.assertIn("landmark-keukenhof", ids)
         self.assertIn("landmark-kinderdijk", ids)
+        self.assertIn("landmark-zaanse-schans", ids)
+        self.assertIn("landmark-giethoorn", ids)
         self.assertIn("landmark-maeslantkering", ids)
         self.assertIn("landmark-oosterscheldekering", ids)
         self.assertIn("landmark-afsluitdijk", ids)

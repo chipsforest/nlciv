@@ -37,6 +37,8 @@ export const WONDER_MOTIF_BY_ID = {
   "landmark-asml": "chipfab",
   "landmark-keukenhof": "tulips",
   "landmark-kinderdijk": "windmill",
+  "landmark-zaanse-schans": "zaans",
+  "landmark-giethoorn": "giethoorn",
   "landmark-maeslantkering": "barrier",
   "landmark-oosterscheldekering": "barrier",
   "landmark-afsluitdijk": "dam",

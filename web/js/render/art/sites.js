@@ -479,7 +479,7 @@ export const WONDER_KINDS = {
 export const WONDER_MOTIFS = {
   natural: ["peak", "canyon", "forest", "desert", "geyser", "coast", "bridge", "dam", "arch", "obelisk"],
   university: ["hall", "redhall", "spire"],
-  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace"],
+  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace", "zaans", "giethoorn"],
 };
 export const MOTIF_LABELS = {
   peak: "Snow peak", canyon: "Canyon", forest: "Forest", desert: "Desert", geyser: "Hot springs & geysers", coast: "Coast & lighthouse",
@@ -488,6 +488,7 @@ export const MOTIF_LABELS = {
   ballpark: "Ballpark", brickhall: "Brick hall", rotunda: "Rotunda", carved: "Carved mountain", quarter: "Old quarter",
   flight: "First flight", spike: "Golden spike", memorial: "Memorial arch",
   chipfab: "EUV lithography fab", tulips: "Tulip gardens", windmill: "Polder windmills", barrier: "Storm surge barrier", palace: "Peace Palace",
+  zaans: "Zaanse Schans timber mills", giethoorn: "Giethoorn canal village",
 };
 const FALLBACK = { natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"] };
 
@@ -1382,6 +1383,64 @@ function paintPalace(g, upx) {
   for (let x = -0.66; x <= 0.66; x += 0.26) g.fillRect(x - 0.04, -0.04, 0.08, 0.24);
 }
 
+function paintZaans(g, upx) {
+  // Zaan river shoreline + iconic Zaan-green timber house with crisp white gable trim + Zaan sawmill
+  g.beginPath(); g.ellipse(0, 0.28, 0.92, 0.19, 0, 0, TAU);
+  g.fillStyle = "#3c85b8"; g.fill();
+  // Iconic Zaanse green timber house (left)
+  poly(g, [-0.82, 0.26, -0.82, -0.22, -0.56, -0.56, -0.3, -0.22, -0.3, 0.26]);
+  fillInk(g, upx, "#2c6b43", 1);
+  // Crisp white Zaan bargeboards and windows
+  g.strokeStyle = "#f4f1e6";
+  g.lineWidth = Math.max(1.3 / upx, 0.05);
+  g.beginPath(); g.moveTo(-0.84, -0.2); g.lineTo(-0.56, -0.58); g.lineTo(-0.28, -0.2); g.stroke();
+  g.fillStyle = "#f4f1e6";
+  g.fillRect(-0.68, -0.14, 0.1, 0.16);
+  g.fillRect(-0.5, -0.14, 0.1, 0.16);
+  // Green wooden octagonal Zaan windmill (right)
+  poly(g, [0.06, 0.3, 0.16, -0.54, 0.44, -0.54, 0.54, 0.3]);
+  fillInk(g, upx, "#34724a", 1.1);
+  g.beginPath(); g.moveTo(0.14, -0.54); g.quadraticCurveTo(0.3, -0.82, 0.46, -0.54); g.closePath();
+  fillInk(g, upx, "#4c3f30", 0.9);
+  g.save();
+  g.translate(0.3, -0.5);
+  g.rotate(0.52);
+  g.strokeStyle = "#f3ede0";
+  g.lineWidth = Math.max(1.5 / upx, 0.055);
+  g.beginPath();
+  g.moveTo(-0.54, 0); g.lineTo(0.54, 0);
+  g.moveTo(0, -0.54); g.lineTo(0, 0.54);
+  g.stroke();
+  g.restore();
+}
+
+function paintGiethoorn(g, upx) {
+  // Lush green meadow, canal winding through, wooden humpback bridge, thatched cottage and punter boat
+  g.beginPath(); g.ellipse(0, 0.24, 0.94, 0.28, 0, 0, TAU);
+  fillInk(g, upx, "#659344", 0.9);
+  // Canal curving across the center-right
+  g.beginPath();
+  g.moveTo(-0.85, 0.32); g.quadraticCurveTo(0.05, 0.06, 0.85, 0.28);
+  g.lineTo(0.75, 0.42); g.quadraticCurveTo(0.0, 0.22, -0.72, 0.42); g.closePath();
+  g.fillStyle = "#3c8ec6"; g.fill();
+  // Iconic thatched-roof farmhouse (left)
+  poly(g, [-0.74, 0.18, -0.74, -0.14, -0.14, -0.14, -0.14, 0.18]);
+  fillInk(g, upx, "#d6cbb4", 0.9);
+  g.beginPath(); g.moveTo(-0.82, -0.12); g.quadraticCurveTo(-0.44, -0.68, -0.06, -0.12); g.closePath();
+  fillInk(g, upx, "#c5a25c", 1.1);
+  g.fillStyle = "#3a2c1c";
+  g.fillRect(-0.54, -0.04, 0.12, 0.16);
+  // High arched wooden footbridge over the canal (right)
+  g.strokeStyle = "#8a5a30";
+  g.lineWidth = Math.max(1.8 / upx, 0.075);
+  g.beginPath(); g.moveTo(0.06, 0.24); g.quadraticCurveTo(0.42, -0.26, 0.78, 0.24); g.stroke();
+  g.lineWidth = Math.max(1.0 / upx, 0.035);
+  g.beginPath(); g.moveTo(0.1, 0.08); g.quadraticCurveTo(0.42, -0.36, 0.74, 0.08); g.stroke();
+  // Tiny wooden punter boat
+  poly(g, [-0.14, 0.28, 0.16, 0.28, 0.1, 0.35, -0.08, 0.35]);
+  g.fillStyle = "#5c3b1e"; g.fill();
+}
+
 const MOTIF_PAINT = {
   peak: paintPeak,
   canyon: paintCanyon, forest: paintForest, desert: paintDesert, geyser: paintGeyser, coast: paintCoast, bridge: paintBridge,
@@ -1396,6 +1455,7 @@ const MOTIF_PAINT = {
   ballpark: paintBallpark, brickhall: paintBrickHall, carved: paintCarved, quarter: paintQuarter, flight: paintFlight,
   spike: paintSpike,
   chipfab: paintChipFab, tulips: paintTulips, windmill: paintWindmill, barrier: paintBarrier, palace: paintPalace,
+  zaans: paintZaans, giethoorn: paintGiethoorn,
 };
 
 // --- plaques --------------------------------------------------------------------------------------------------------
