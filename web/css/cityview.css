@@ -166,7 +166,7 @@
 }
 .cv-yield .ico { display: flex; justify-content: center; color: var(--yc); filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
 .cv-yield .val { font-weight: 700; font-size: 14px; color: var(--yc); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.cv-yield .lbl { font-size: 9.5px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .06em; }
+.cv-yield .lbl { font-size: 9px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .04em; }
 .cv-yield .rk { font: bold 11px var(--serif); color: var(--gold-bright); margin-top: 2px; }
 .cv-yield .rk small { font: 9px var(--sans); color: var(--ink-dim); }
 .cv-inds { display: flex; flex-direction: column; gap: 6px; }

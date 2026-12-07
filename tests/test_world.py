@@ -164,6 +164,14 @@ class RiverTest(unittest.TestCase):
         for name in ("Maas", "Waal", "IJssel", "Dommel", "Hollandsch Diep"):
             self.assertFalse(W.is_canal(name), name)
 
+    def test_trunk_waterways_combine_and_bypass_canal_filter(self):
+        self.assertEqual(W.waterway_name("Het IJ"), "Het IJ / Noordzeekanaal")
+        self.assertEqual(W.waterway_name("Noordzeekanaal"), "Het IJ / Noordzeekanaal")
+        self.assertEqual(W.waterway_name("Nieuwe Maas"), "Nieuwe Maas / Nieuwe Waterweg")
+        self.assertEqual(W.waterway_name("Nieuwe Waterweg"), "Nieuwe Maas / Nieuwe Waterweg")
+        self.assertEqual(W.waterway_name("Amsterdam-Rijnkanaal"), "Amsterdam-Rijnkanaal")
+        self.assertIsNone(W.waterway_name("Overijsselsch Kanaal"))
+
     def test_orientation_follows_height_then_sea(self):
         piece = [(0.0, 0.0), (10.0, 0.0)]
         self.assertEqual(W.orient_downstream(piece, lambda p: 50 - p[0] * 4, lambda p: 0), piece)  # already downhill

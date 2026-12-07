@@ -100,6 +100,15 @@ NO_ROAD_KINDS = ("veerverbinding", "startbaan, landingsbaan")  # ferries and run
 # Rivers: TOP250NL watercourses (kind 'waterloop') whose total length reaches RIVER_MIN_KM, minus canals by name.
 RIVER_MIN_KM = 60.0
 CANAL_WORDS = ("kanaal", "vaart", "wetering", "sloot", "gracht", "leidsche rijn")
+# Major trunk canals & split estuary stretches kept alongside rivers so main shipping links reach the sea.
+TRUNK_GROUPS = {
+    "Het IJ": "Het IJ / Noordzeekanaal",
+    "Noordzeekanaal": "Het IJ / Noordzeekanaal",
+    "Nieuwe Maas": "Nieuwe Maas / Nieuwe Waterweg",
+    "Het Scheur": "Nieuwe Maas / Nieuwe Waterweg",
+    "Nieuwe Waterweg": "Nieuwe Maas / Nieuwe Waterweg",
+}
+KEEP_CANALS = {"Amsterdam-Rijnkanaal"}
 RIVER_RANKS = ((180.0, 2), (100.0, 3), (80.0, 4), (0.0, 5))  # (total km at least, rank); 1 is the widest
 NE_RIVER_MAX_RANK = 8
 SIMPLIFY_KM = 0.16 * HEX_RADIUS_KM
@@ -269,6 +278,17 @@ def river_rank(total_km: float) -> int:
 def is_canal(name: str) -> bool:
     low = name.lower()
     return any(w in low for w in CANAL_WORDS)
+
+
+def waterway_name(name: str) -> str | None:
+    """Canonical waterway name from a TOP250NL waterloop name, or None for filtered local canals."""
+    if not name:
+        return None
+    if name in TRUNK_GROUPS:
+        return TRUNK_GROUPS[name]
+    if name in KEEP_CANALS or not is_canal(name):
+        return name
+    return None
 
 
 def orient_downstream(piece: list[tuple[float, float]], height, sea_dist) -> list[tuple[float, float]]:
@@ -553,8 +573,9 @@ def build() -> None:
 
     by_name: dict[str, list] = {}
     for r in top.get("rivers") or []:
-        if r.get("kind") == "waterloop" and r.get("name") and not is_canal(r["name"]):
-            by_name.setdefault(r["name"], []).extend(
+        wname = waterway_name(r.get("name") or "") if r.get("kind") == "waterloop" else None
+        if wname:
+            by_name.setdefault(wname, []).extend(
                 [proj(lon, lat) for lon, lat in ln] for ln in r["lines"]
             )
     river_parts: dict[tuple, list] = {}

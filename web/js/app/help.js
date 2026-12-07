@@ -26,7 +26,7 @@ const ROWS = [
   ]],
 ];
 
-export function initHelp() {
+export function initHelp({ onStartTour } = {}) {
   const modal = document.getElementById("help");
   if (!modal) return { open() {}, close() {}, get isOpen() { return false; } };
   const card = modal.querySelector(".help-card");
@@ -41,7 +41,8 @@ export function initHelp() {
     <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
       The link in the address bar always reopens this exact view.
       Source code: <a href="https://github.com/chipsforest/nlciv" target="_blank" rel="noopener">github.com/chipsforest/nlciv</a>
-      (MIT; a fork of <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy; run it with uv, see its README).</p>`;
+      (MIT; a fork of <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy; run it with uv, see its README).</p>
+    ${onStartTour ? `<div class="help-actions"><button type="button" class="btn help-tour-btn" data-tour-start>Take a guided tour</button></div>` : ""}`;
 
   const close = () => {
     if (modal.hidden) return;
@@ -50,12 +51,16 @@ export function initHelp() {
     restore = null;
   };
   modal.addEventListener("click", (e) => {
+    if (e.target.closest("[data-tour-start]")) { close(); onStartTour?.(); return; }
     if (e.target === modal || e.target.closest("[data-close]")) close();
   });
   modal.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
-    e.preventDefault(); // the only focusable control is the close button
-    card.querySelector("[data-close]").focus();
+    const focusables = [...card.querySelectorAll("button, a[href]")].filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const i = focusables.indexOf(document.activeElement);
+    e.preventDefault();
+    focusables[(i + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length].focus();
   });
 
   return {

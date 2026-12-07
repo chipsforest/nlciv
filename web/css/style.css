@@ -431,6 +431,37 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .help-row .keys { display: flex; flex-wrap: wrap; gap: 4px; }
 .help-foot { margin: 14px 0 0; font-size: 12px; color: var(--ink-dim); }
 .help-foot a { color: var(--gold-bright); }
+.help-actions { margin-top: 12px; display: flex; justify-content: flex-end; }
+.help-tour-btn { border-color: var(--gold); color: var(--gold-bright); padding: 5px 12px; }
+
+/* ---------- first-visit guided walkthrough ---------- */
+.tour-card {
+  position: fixed; z-index: 42; width: min(370px, calc(100vw - 24px));
+  padding: 13px 15px 12px; border: 1px solid var(--gold);
+  box-shadow: 0 12px 34px rgba(0,0,0,.62), 0 0 0 1px rgba(201,164,92,.25);
+  transition: left .22s ease, right .22s ease, top .22s ease, bottom .22s ease;
+}
+.tour-card[hidden] { display: none; }
+.tour-card[data-pos="bottom-center"] { left: 50%; bottom: 68px; transform: translateX(-50%); }
+.tour-card[data-pos="bottom-left"] { left: 16px; bottom: 68px; transform: none; }
+.tour-card[data-pos="top-right"] { top: calc(var(--topbar-h) + 12px); right: 16px; transform: none; }
+.tour-card[data-pos="bottom-right"] { right: 16px; bottom: 16px; transform: none; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.tour-step { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.tour-close { width: 24px; height: 24px; }
+.tour-card h3 { margin: 0 0 6px; font: 600 17px var(--serif); color: var(--gold-bright); letter-spacing: .02em; }
+.tour-body { margin: 0 0 10px; font-size: 13px; line-height: 1.48; color: var(--ink); }
+.tour-dots { display: flex; gap: 5px; margin-bottom: 10px; }
+.tour-dots i { width: 18px; height: 3px; border-radius: 2px; background: rgba(201,164,92,.24); display: block; }
+.tour-dots i.on { background: var(--gold-bright); }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-nav { display: flex; gap: 6px; }
+.tour-skip { border: none; background: transparent; color: var(--ink-dim); font: inherit; font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.tour-skip:hover { color: var(--gold-bright); }
+.tour-btn { font: inherit; font-size: 12.5px; padding: 5px 11px; border-radius: 5px; cursor: pointer; border: 1px solid rgba(201,164,92,.5); background: rgba(0,0,0,.28); color: var(--ink); }
+.tour-btn:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+.tour-btn.primary { background: linear-gradient(180deg, #624f26, #3d3014); border-color: var(--gold-bright); color: var(--gold-bright); font-weight: 600; }
+.tour-ring { box-shadow: 0 0 0 2px var(--gold-bright), 0 0 16px rgba(242,201,76,.48) !important; border-radius: 6px; }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #0c2238;
@@ -537,6 +568,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   #pedia-nav button { width: auto; white-space: nowrap; padding: 6px 12px; }
   #pedia-body { padding: 14px 16px; }
   .help-card { padding: 16px; }
+  .tour-card,
+  .tour-card[data-pos] { left: 10px; right: 10px; top: auto; bottom: 64px; width: auto; transform: none; }
   .toast { top: 50px; }
 
   .yield-report {

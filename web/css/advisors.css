@@ -359,7 +359,8 @@ body.adv-tip-on #tooltip { display: none !important; }
   display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600;
 }
 .adv-mappick .k svg, .adv-mappick .k .emoji { color: var(--adv); filter: brightness(1.25); }
-.adv-mappick .adv-seg { flex-wrap: wrap; }
+.adv-mappick .adv-seg { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; }
+.adv-mappick .adv-seg button { white-space: nowrap; }
 .adv-seg + .adv-mini { margin-left: 8px; }
 .adv-framebtn { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-bright); border-color: rgba(236,208,142,.55); margin-right: 4px; }
 .adv-framebtn svg { flex: none; }
@@ -378,6 +379,12 @@ body.adv-tip-on #tooltip { display: none !important; }
   .adv-tabs { gap: 1px; }
   .adv-tabs button { width: 28px; height: 28px; }
   .adv-tabs button .adv-emblem { width: 24px; height: 24px; }
+}
+@container (max-width: 390px) {
+  .adv-tile { padding: 6px 7px; }
+  .adv-tile .k { font-size: 9px; letter-spacing: .04em; overflow-wrap: normal; }
+  .adv-mappick .adv-seg button { padding: 3px 7px; font-size: 11.5px; }
+}
   .adv-head { gap: 4px; padding-left: 8px; padding-right: 8px; }
 }
 .adv-council-h {
