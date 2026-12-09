@@ -3,6 +3,7 @@ import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { drawVillages } from "./render/villages.js";
+import { createTrainSim, stepTrains, drawTrains, TRAIN_MIN_RPX } from "./render/art/trains.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showVillageTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
@@ -84,6 +85,7 @@ async function main() {
   let dpr = 1;
   let hits = [];
   let villageHits = [];
+  let trainSim = null;
   let queued = false;
   let userMoved = false;
   let gestureZoom = false; // a two-finger pinch is in progress: keep blitting the scaled cache, render at the end
@@ -245,6 +247,7 @@ async function main() {
     if (state.highlight) drawHighlight(ctx, cam, w, state, { resourceHits: cache.hits.resources, items: resources?.items, cityById });
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (railActive()) drawTrains(ctx, trainSim, cam, w, state);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
@@ -260,6 +263,7 @@ async function main() {
     queued = false;
     const dt = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
     const moving = cam.step(dt);
+    if (railActive()) stepTrains(trainSim, now);
     draw(moving);
     lastFrame = moving ? now : 0;
     const camSig = `${cam.x},${cam.y},${cam.scale}`;
@@ -276,11 +280,17 @@ async function main() {
       url.schedule();
     }
     if (moving) requestDraw();
-    else if (selectionAnimates() && !document.hidden && !animTimer) {
-      // Keep the selected state's border highlight animating, at a gentle frame rate.
+    else if ((selectionAnimates() || trainsAnimate()) && !document.hidden && !animTimer) {
+      // Keep the selected state's border and NS passenger trains animating, at a gentle frame rate.
       animTimer = setTimeout(() => { animTimer = 0; requestDraw(); }, SELECT_ANIM_MS);
     }
   }
+  const railActive = () => {
+    if (!trainSim || w.grid.R * cam.scale < TRAIN_MIN_RPX) return false;
+    const l = staticLayers.find((x) => x.id === "rail");
+    return !l || typeof l.visible !== "function" || l.visible() !== false;
+  };
+  const trainsAnimate = () => railActive() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // render/map.js says whether the selected state's border pulses (off with prefers-reduced-motion).
   function selectionAnimates() {
     if (typeof mapRender.isAnimating === "function") return !!mapRender.isAnimating(state);
@@ -706,10 +716,14 @@ async function main() {
     },
   });
   events.on("data", ({ name, data }) => {
-    if (name !== "villages") return;
-    state.villages = data?.villages || [];
-    search.setVillages(state.villages);
-    requestDraw();
+    if (name === "villages") {
+      state.villages = data?.villages || [];
+      search.setVillages(state.villages);
+      requestDraw();
+    } else if (name === "infrastructure" && data) {
+      trainSim = createTrainSim(w, data, cities);
+      requestDraw();
+    }
   });
 
   const toastEl = document.getElementById("toast");

@@ -22,9 +22,12 @@ function hasDeepLink() {
 /** Build the interactive tour overlay. Call `maybeAutoStart()` once extensions have installed. */
 export function initTour({ app, help } = {}) {
   let card = null;
+  let scrim = null;
+  let connSvg = null;
   let step = 0;
   let active = false;
   let ringedEl = null;
+  let connTimer = 0;
 
   const steps = [
     {
@@ -57,7 +60,7 @@ export function initTour({ app, help } = {}) {
     {
       title: "24 Data Map Lenses",
       body: "Switch lenses along the bottom bar to recolour the Netherlands by household income, population density, HBO/WO degrees, housing, mental health, or earthquakes. Drag across the legend scale to isolate specific ranges.",
-      pos: "top-right",
+      pos: "bottom-center",
       target: "#lens-dock",
       enter() {
         app.setMode(null);
@@ -79,7 +82,7 @@ export function initTour({ app, help } = {}) {
     },
     {
       title: "Search, Share & Almanac",
-      body: "Press / to search any city or province, R to show power & subsurface sites, Almanac for full methodology, and ? anytime to replay this tour or view shortcuts.",
+      body: "Press / to search cities, dorpen & provinces, R to show power & subsurface sites, Almanac for methodology, and ? anytime to replay this tour or view shortcuts.",
       pos: "top-right",
       target: "#btn-help",
       enter() {
@@ -106,7 +109,57 @@ export function initTour({ app, help } = {}) {
     }
   }
 
+  function ensureOverlayDom() {
+    if (!scrim) {
+      scrim = document.createElement("div");
+      scrim.className = "tour-scrim";
+      scrim.hidden = true;
+      document.body.appendChild(scrim);
+    }
+    if (!connSvg) {
+      connSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      connSvg.setAttribute("class", "tour-connector");
+      connSvg.setAttribute("aria-hidden", "true");
+      connSvg.style.display = "none";
+      document.body.appendChild(connSvg);
+    }
+  }
+
+  function drawConnector() {
+    if (!connSvg) return;
+    if (!active || !card || card.hidden || !ringedEl) {
+      connSvg.style.display = "none";
+      connSvg.innerHTML = "";
+      return;
+    }
+    const cr = card.getBoundingClientRect();
+    const tr = ringedEl.getBoundingClientRect();
+    if (!cr.width || !tr.width) {
+      connSvg.style.display = "none";
+      return;
+    }
+    // Nearest anchor point on card border to the center of the highlighted target element
+    const tx = Math.max(tr.left, Math.min(tr.right, cr.left + cr.width / 2));
+    const ty = Math.max(tr.top, Math.min(tr.bottom, cr.top + cr.height / 2));
+    const cx = Math.max(cr.left, Math.min(cr.right, tr.left + tr.width / 2));
+    const cy = Math.max(cr.top, Math.min(cr.bottom, tr.top + tr.height / 2));
+    if (Math.hypot(tx - cx, ty - cy) < 12) {
+      connSvg.style.display = "none";
+      return;
+    }
+    connSvg.style.display = "block";
+    connSvg.innerHTML = `
+      <defs>
+        <marker id="tour-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 9 5 L 0 9 z" fill="#f6d56b"/>
+        </marker>
+      </defs>
+      <line x1="${cx}" y1="${cy}" x2="${tx}" y2="${ty}" stroke="#f6d56b" stroke-width="2.2" stroke-dasharray="5 4" marker-end="url(#tour-arrow)"/>
+      <circle cx="${cx}" cy="${cy}" r="4" fill="#f6d56b"/>`;
+  }
+
   function ensureCard() {
+    ensureOverlayDom();
     if (card) return card;
     card = document.createElement("aside");
     card.id = "tour-card";
@@ -123,6 +176,7 @@ export function initTour({ app, help } = {}) {
       else if (act === "prev") show(step - 1);
       else if (act === "next") show(step + 1);
     });
+    window.addEventListener("resize", () => active && drawConnector());
     document.body.appendChild(card);
     return card;
   }
@@ -133,6 +187,7 @@ export function initTour({ app, help } = {}) {
     const el = ensureCard();
     el.dataset.pos = s.pos || "bottom-center";
     el.hidden = false;
+    if (scrim) scrim.hidden = false;
     active = true;
     try { s.enter?.(); } catch { /* ignore */ }
     applyRing(s.target);
@@ -153,6 +208,15 @@ export function initTour({ app, help } = {}) {
           <button type="button" class="tour-btn primary" data-tour="${last ? "finish" : "next"}">${last ? "Start exploring" : "Next ›"}</button>
         </div>
       </div>`;
+
+    // Flash bright highlight pulse so the eye tracks the card even when it repositions.
+    el.classList.remove("tour-pop");
+    void el.offsetWidth;
+    el.classList.add("tour-pop");
+
+    clearTimeout(connTimer);
+    requestAnimationFrame(drawConnector);
+    connTimer = setTimeout(drawConnector, 260);
   }
 
   function start() {
@@ -165,7 +229,10 @@ export function initTour({ app, help } = {}) {
     active = false;
     markSeen();
     clearRing();
+    clearTimeout(connTimer);
     if (card) card.hidden = true;
+    if (scrim) scrim.hidden = true;
+    if (connSvg) { connSvg.style.display = "none"; connSvg.innerHTML = ""; }
     if (reset) {
       app.setMode(null);
       app.clearSelection();

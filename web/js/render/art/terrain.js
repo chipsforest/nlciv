@@ -827,12 +827,20 @@ function planCell(env, i) {
         if (onHill) onTops(1, 115, (px, py, z) => up("barn", "", vary(102, 4), px, py, 0.8, z));
         else up("barn", "", vary(102, 4), (h(103) - 0.5) * 0.7, 0.1 + (h(104) - 0.5) * 0.5, 1);
       }
+      if (!onHill && !isTulipCell(w, i, env.Rpx) && h(141) < 0.62) {
+        const nc = close ? 4 : near ? 3 : 2;
+        spots(nc, 150, 7).forEach(([px, py], k) => up("cow", "", vary(160 + k, 6), px, py, 1.35 + h(170 + k) * 0.25));
+      }
       break;
     }
     case COVER.PASTURE:
       if (onHill) break;
       flat("pasture", "", vary(110, 8));
       if (near && h(111) < 0.22) up("barn", "", vary(112, 4), (h(113) - 0.5) * 0.7, 0.1 + (h(114) - 0.5) * 0.5, 0.9);
+      if (h(142) < 0.78) {
+        const nc = close ? 4 : near ? 3 : 2;
+        spots(nc, 151, 7).forEach(([px, py], k) => up("cow", "", vary(165 + k, 6), px, py, 1.35 + h(175 + k) * 0.25));
+      }
       break;
     case COVER.WETLAND:
       if (!onHill) flat("marsh", "", vary(120, 8));
@@ -1106,6 +1114,7 @@ const SPRITES = {
   rocks: { box: { x0: -0.22, y0: -0.2, x1: 0.32, y1: 0.07 }, paint: paintRocks },
   dune: { box: { x0: -0.46, y0: -0.2, x1: 0.6, y1: 0.12 }, paint: paintDune },
   barn: { box: { x0: -0.3, y0: -0.36, x1: 0.42, y1: 0.09 }, paint: paintBarn },
+  cow: { box: { x0: -0.1, y0: -0.09, x1: 0.1, y1: 0.05 }, paint: paintCow },
   pivot: { box: { x0: -0.38, y0: -0.38, x1: 0.42, y1: 0.4 }, paint: paintPivot },
   pasture: { box: HEX_BOX, paint: paintPasture },
   meadow: { box: HEX_BOX, paint: paintMeadow },
@@ -2136,6 +2145,52 @@ function paintBarn(g, upx, v) {
     g.stroke();
   }
   decidTree(g, 0.22, 0.03, 0.2, DECID[v % 3], px);
+}
+
+/** Dutch Holstein-Friesian grazing cow (white coat with crisp black patches, facing left or right). */
+function paintCow(g, upx, v) {
+  const px = 1 / upx;
+  const flip = v % 2 ? -1 : 1;
+  const graze = v % 3 === 0;
+  softShadow(g, 0, 0.015, 0.072, 0.022, 0.26);
+  g.save();
+  g.scale(flip, 1);
+  // Four tiny legs
+  g.strokeStyle = "#24262a";
+  g.lineWidth = Math.max(px * 1.1, 0.011);
+  g.lineCap = "round";
+  g.beginPath();
+  for (const lx of [-0.042, -0.026, 0.024, 0.04]) {
+    g.moveTo(lx, -0.012); g.lineTo(lx, 0.016);
+  }
+  g.stroke();
+  // White cow body capsule
+  g.beginPath();
+  g.roundRect(-0.056, -0.052, 0.104, 0.044, 0.018);
+  g.fillStyle = "#f4f2eb";
+  g.fill();
+  // Iconic black Friesian spots on body
+  g.fillStyle = "#1d1f24";
+  g.beginPath();
+  g.ellipse(-0.022, -0.034, 0.024, 0.016, 0.2, 0, TAU);
+  g.ellipse(0.022, -0.028, 0.016, 0.013, -0.3, 0, TAU);
+  g.fill();
+  g.strokeStyle = "rgba(22,24,18,.82)";
+  g.lineWidth = Math.max(px * 0.9, 0.007);
+  g.beginPath();
+  g.roundRect(-0.056, -0.052, 0.104, 0.044, 0.018);
+  g.stroke();
+  // Head (lowered to graze grass or raised alert)
+  const hx = 0.054, hy = graze ? -0.016 : -0.046;
+  g.beginPath();
+  g.ellipse(hx, hy, 0.02, 0.014, graze ? 0.45 : -0.15, 0, TAU);
+  g.fillStyle = "#1d1f24";
+  g.fill();
+  g.strokeStyle = "rgba(22,24,18,.82)";
+  g.stroke();
+  g.fillStyle = "#e8b4ae";
+  g.beginPath(); g.arc(hx + 0.014, hy + (graze ? 0.007 : 0.002), 0.006, 0, TAU); g.fill();
+  g.restore();
 }
 
 // --- ground sprites (whole hex) -------------------------------------------------------------------------------------
