@@ -5,7 +5,7 @@ import { icon } from "../ui/icon.js";
 // The address printed on shared images. There is no live site yet, so it is the project page; set it to the published
 // site (e.g. "example.com/nlciv") once there is one. When left empty, the page's own host and path are used, except on
 // a local dev server, where SITE_FALLBACK is printed.
-export const SITE_URL = "dutchciv.trainroulette.me";
+export const SITE_URL = "nlciv.com";
 const SITE_FALLBACK = "nlciv";
 
 export function siteLabel() {

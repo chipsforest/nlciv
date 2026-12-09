@@ -2,12 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://dutchciv.trainroulette.me/</loc>
+    <loc>https://nlciv.com/</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://dutchciv.trainroulette.me/og-image.png</image:loc>
+      <image:loc>https://nlciv.com/og-image.png</image:loc>
       <image:title>nlciv — Interactive Hex Strategy Map of the Netherlands</image:title>
       <image:caption>All 12 Dutch provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 CBS data lenses and 55 landmarks mapped as a strategy game.</image:caption>
     </image:image>
