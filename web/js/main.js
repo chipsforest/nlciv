@@ -3,7 +3,6 @@ import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { drawVillages } from "./render/villages.js";
-import { createTrainSim, stepTrains, drawTrains, TRAIN_MIN_RPX } from "./render/art/trains.js";
 import { createShipSim, stepShips, drawShips, SHIP_MIN_RPX } from "./render/art/ships.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showVillageTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
@@ -88,7 +87,6 @@ async function main() {
   let dpr = 1;
   let hits = [];
   let villageHits = [];
-  let trainSim = null;
   let shipSim = createShipSim(w);
   let pendingHashVillage = null;
   let queued = false;
@@ -253,7 +251,6 @@ async function main() {
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (waterActive()) drawShips(ctx, shipSim, cam, w, state);
-    if (railActive()) drawTrains(ctx, trainSim, cam, w, state);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
@@ -269,7 +266,6 @@ async function main() {
     queued = false;
     const dt = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
     const moving = cam.step(dt);
-    if (railActive()) stepTrains(trainSim, now);
     if (waterActive()) stepShips(shipSim, now);
     draw(moving);
     lastFrame = moving ? now : 0;
@@ -287,22 +283,16 @@ async function main() {
       url.schedule();
     }
     if (moving) requestDraw();
-    else if ((selectionAnimates() || trainsAnimate() || shipsAnimate()) && !document.hidden && !animTimer) {
-      // Keep the selected state's border, NS passenger trains and vessels animating at a gentle frame rate.
+    else if ((selectionAnimates() || shipsAnimate()) && !document.hidden && !animTimer) {
+      // Keep the selected state's border and vessels animating at a gentle frame rate.
       animTimer = setTimeout(() => { animTimer = 0; requestDraw(); }, SELECT_ANIM_MS);
     }
   }
-  const railActive = () => {
-    if (!trainSim || w.grid.R * cam.scale < TRAIN_MIN_RPX) return false;
-    const l = staticLayers.find((x) => x.id === "rail");
-    return !l || typeof l.visible !== "function" || l.visible() !== false;
-  };
   const waterActive = () => {
     if (!shipSim || w.grid.R * cam.scale < SHIP_MIN_RPX) return false;
     const l = staticLayers.find((x) => x.id === "hubs");
     return !l || typeof l.visible !== "function" || l.visible() !== false;
   };
-  const trainsAnimate = () => railActive() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const shipsAnimate = () => waterActive() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // render/map.js says whether the selected state's border pulses (off with prefers-reduced-motion).
   function selectionAnimates() {
@@ -808,7 +798,6 @@ async function main() {
     } else if (name === "infrastructure" && data) {
       search.setExtras("port", data.ports || []);
       search.setExtras("airport", data.airports || []);
-      trainSim = createTrainSim(w, data, cities);
       requestDraw();
     }
   });
