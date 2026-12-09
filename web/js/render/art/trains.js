@@ -1,5 +1,5 @@
 // Lightweight animated NS (Nederlandse Spoorwegen) passenger trains gliding along tier-0 rail links.
-// Evaluates exact hex-to-hex curve geometry matching improvements.js without rebuilding the static map cache.
+// Evaluates exact hex-to-hex curve and hub-spoke geometry matching improvements.js without rebuilding the static map cache.
 
 const H = Math.sqrt(3) / 2;
 const DIR_COS = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
@@ -13,7 +13,7 @@ function dirTo(grid, a, b) {
   return -1;
 }
 
-/** Build passenger-rail adjacency and edge midpoint anchors matching prepareNetwork(). */
+/** Build passenger-rail adjacency and edge midpoint anchors matching prepareNetwork() + buildPieces(). */
 export function createTrainSim(w, infra, cities = []) {
   const rail = Array.isArray(infra?.rail) ? infra.rail : [];
   const roads = Array.isArray(infra?.roads) ? infra.roads : [];
@@ -34,7 +34,7 @@ export function createTrainSim(w, infra, cities = []) {
   };
 
   for (const [a, b, cls] of rail) {
-    if (cls !== 0) continue; // passenger / mixed-use lines only
+    if (cls !== 0) continue; // passenger / mixed-use lines only (tier 0)
     const d = dirTo(grid, a, b);
     if (d < 0) continue;
     const off = roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0;
@@ -45,7 +45,7 @@ export function createTrainSim(w, infra, cities = []) {
   }
   if (!adj.size) return null;
 
-  // Per-cell control center (same mean shift rule as improvements.js buildPieces).
+  // Per-cell control center (exact mean shift rule as improvements.js buildPieces).
   const centerOf = new Map();
   for (const [cell, list] of adj) {
     let hx = 0, hy = 0;
@@ -53,7 +53,6 @@ export function createTrainSim(w, infra, cities = []) {
     centerOf.set(cell, [grid.cx(cell) + hx / list.length, grid.cy(cell) + hy / list.length]);
   }
 
-  // Deterministic PRNG for spreading trains evenly across major cities and trunk corridors.
   let seed = 13379;
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -67,15 +66,16 @@ export function createTrainSim(w, infra, cities = []) {
     const next = nxtList.length ? nxtList[Math.floor(rnd() * nxtList.length)].next : prev;
     trains.push({
       prev, cur: cell, next,
+      trail: null, // previous {prev, cur, next} segment so rear coach hugs the exact previous curve
       u: rnd(),
-      speed: kind === "ic" ? 2.25 + rnd() * 0.45 : 1.75 + rnd() * 0.35, // calm map km/s
+      // Leisurely map scale speeds (0.55–0.92 km/s: ~3x slower than before)
+      speed: kind === "ic" ? 0.72 + rnd() * 0.20 : 0.56 + rnd() * 0.16,
       kind,
     });
     usedStarts.add(cell);
     return true;
   };
 
-  // Seed Intercity trains near major rail hubs first, then fill up to 22 trains across the country.
   for (const c of cities) {
     if (trains.length >= 16) break;
     if (adj.has(c.cell) && !usedStarts.has(c.cell)) trySpawn(c.cell, "ic");
@@ -92,10 +92,9 @@ export function createTrainSim(w, infra, cities = []) {
 
 function chooseNext(sim, prev, cur) {
   const list = sim.adj.get(cur);
-  if (!list || list.length <= 1) return prev; // dead-end station: reverse cleanly
+  if (!list || list.length <= 1) return prev;
   const options = list.filter((e) => e.next !== prev);
   if (options.length === 1) return options[0].next;
-  // Prefer continuing roughly straight ahead through junctions.
   const [px, py] = [sim.grid.cx(prev), sim.grid.cy(prev)];
   const [cx, cy] = [sim.grid.cx(cur), sim.grid.cy(cur)];
   const inx = cx - px, iny = cy - py;
@@ -104,7 +103,7 @@ function chooseNext(sim, prev, cur) {
     const bd = (sim.grid.cx(b.next) - cx) * inx + (sim.grid.cy(b.next) - cy) * iny;
     return bd - ad;
   });
-  return Math.random() < 0.72 ? best[0].next : best[Math.floor(Math.random() * best.length)].next;
+  return Math.random() < 0.78 ? best[0].next : best[Math.floor(Math.random() * best.length)].next;
 }
 
 /** Advance all simulated trains by elapsed wall-clock ms. */
@@ -121,6 +120,7 @@ export function stepTrains(sim, nowMs) {
     let guard = 0;
     while (t.u >= 1 && guard++ < 4) {
       t.u -= 1;
+      t.trail = { prev: t.prev, cur: t.cur, next: t.next };
       const oldCur = t.cur;
       t.cur = t.next;
       t.prev = oldCur;
@@ -129,102 +129,128 @@ export function stepTrains(sim, nowMs) {
   }
 }
 
-/** World position and tangent angle of a train on its current hex curve. */
-function trainPose(sim, t) {
-  const list = sim.adj.get(t.cur);
+/** Exact position & tangent angle at parameter u in [0, 1] along one cell piece (matches buildPieces() 1:1). */
+function poseOnSegment(sim, prev, cur, next, u) {
+  const list = sim.adj.get(cur);
   if (!list) return null;
-  const eIn = list.find((e) => e.next === t.prev) || list[0];
-  const eOut = list.find((e) => e.next === t.next) || eIn;
-  const [hx, hy] = sim.centerOf.get(t.cur);
+  const eIn = list.find((e) => e.next === prev) || list[0];
+  const eOut = list.find((e) => e.next === next) || eIn;
+  const [hx, hy] = sim.centerOf.get(cur);
   const x0 = eIn.ex, y0 = eIn.ey;
   const x2 = eOut.ex, y2 = eOut.ey;
-  const u = t.u;
-  const omt = 1 - u;
 
-  let x, y, dx, dy;
-  if (t.prev === t.next || list.length === 1) {
-    // Out-and-back at a terminal station
+  // buildPieces() uses a quadratic Bezier ONLY when the cell has exactly 2 rail links;
+  // junctions (3+) and dead ends (1) draw two straight spokes meeting at (hx, hy).
+  if (list.length !== 2 || prev === next) {
     if (u < 0.5) {
       const s = u * 2;
-      x = x0 + (hx - x0) * s; y = y0 + (hy - y0) * s;
-      dx = hx - x0; dy = hy - y0;
-    } else {
-      const s = (u - 0.5) * 2;
-      x = hx + (x0 - hx) * s; y = hy + (y0 - hy) * s;
-      dx = x0 - hx; dy = y0 - hy;
+      const dx = hx - x0, dy = hy - y0;
+      return { x: x0 + dx * s, y: y0 + dy * s, ang: Math.atan2(dy, dx) };
     }
-  } else {
-    x = omt * omt * x0 + 2 * omt * u * hx + u * u * x2;
-    y = omt * omt * y0 + 2 * omt * u * hy + u * u * y2;
-    dx = 2 * omt * (hx - x0) + 2 * u * (x2 - hx);
-    dy = 2 * omt * (hy - y0) + 2 * u * (y2 - hy);
+    const s = (u - 0.5) * 2;
+    const dx = x2 - hx, dy = y2 - hy;
+    return { x: hx + dx * s, y: hy + dy * s, ang: Math.atan2(dy, dx) };
   }
+
+  const omt = 1 - u;
+  const x = omt * omt * x0 + 2 * omt * u * hx + u * u * x2;
+  const y = omt * omt * y0 + 2 * omt * u * hy + u * u * y2;
+  const dx = 2 * omt * (hx - x0) + 2 * u * (x2 - hx);
+  const dy = 2 * omt * (hy - y0) + 2 * u * (y2 - hy);
   return { x, y, ang: Math.atan2(dy, dx) };
 }
 
-/** Draw visible NS passenger trains in screen css px (ctx must be in screen transform). */
+/** Evaluate car pose shifted backwards along the rail path by `backU` hex-curve units. */
+function carPoseAt(sim, t, backU) {
+  const u = t.u - backU;
+  if (u >= 0) return poseOnSegment(sim, t.prev, t.cur, t.next, clamp(u, 0, 1));
+  if (t.trail) return poseOnSegment(sim, t.trail.prev, t.trail.cur, t.trail.next, clamp(1 + u, 0, 1));
+  // Before the first hex crossing, extend gently along the incoming tangent so cars align cleanly on spawn.
+  const base = poseOnSegment(sim, t.prev, t.cur, t.next, 0);
+  if (!base) return null;
+  const backKm = -u * sim.R * 1.732;
+  return { x: base.x - Math.cos(base.ang) * backKm, y: base.y - Math.sin(base.ang) * backKm, ang: base.ang };
+}
+
+/** Draw visible articulated NS passenger trains in warm hand-inked strategy-map art (ctx in screen transform). */
 export function drawTrains(ctx, sim, cam, w, state) {
   if (!sim || !sim.trains.length) return;
   const Rpx = w.grid.R * cam.scale;
   if (Rpx < TRAIN_MIN_RPX) return;
 
-  const carLen = clamp(Rpx * 0.34, 6.5, 16);
-  const carW = clamp(Rpx * 0.135, 2.7, 5.6);
-  const gap = Math.max(1.2, carLen * 0.12);
-  const alpha = state.bannerFocus ? 0.25 : state.lens ? 0.65 : 0.98;
+  // Proportions hug the drawn rail sleeper trackbed rather than towering over the map.
+  const carLen = clamp(Rpx * 0.22, 4.8, 10.5);
+  const carW = clamp(Rpx * 0.095, 2.2, 4.3);
+  const gap = Math.max(0.9, carLen * 0.14);
+  const stepKm = (carLen + gap) / cam.scale;
+  const du = stepKm / Math.max(0.5, sim.R * 1.732);
+  const alpha = state.bannerFocus ? 0.25 : state.lens ? 0.65 : 0.96;
 
   ctx.save();
   ctx.globalAlpha = alpha;
   for (const t of sim.trains) {
-    const pose = trainPose(sim, t);
-    if (!pose) continue;
-    const [sx, sy] = cam.toScreen(pose.x, pose.y);
-    if (sx < -40 || sx > cam.w + 40 || sy < -40 || sy > cam.h + 40) continue;
+    const lead = carPoseAt(sim, t, 0);
+    const tail = carPoseAt(sim, t, du);
+    if (!lead) continue;
+    const [lsx, lsy] = cam.toScreen(lead.x, lead.y);
+    if (lsx < -40 || lsx > cam.w + 40 || lsy < -40 || lsy > cam.h + 40) continue;
 
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(pose.ang);
+    // Warm sunlit ochre & cobalt-slate NS palette harmonized with map parchment/roads.
+    const bodyCol = t.kind === "ic" ? "#dfb236" : "#eae2cb";
+    const roofHighlight = t.kind === "ic" ? "#f4d778" : "#f7f2e4";
+    const bandCol = t.kind === "ic" ? "#264878" : "#d8a832";
+    const inkCol = "rgba(28, 20, 10, 0.90)";
 
-    // Subtle track shadow
-    ctx.fillStyle = "rgba(8, 12, 18, 0.42)";
-    ctx.beginPath();
-    ctx.roundRect(-carLen - gap * 0.5 + 1, -carW / 2 + 1.2, carLen * 2 + gap, carW, carW * 0.35);
-    ctx.fill();
+    const cars = tail ? [[tail, false], [lead, true]] : [[lead, true]];
+    for (const [pose, isLead] of cars) {
+      const [sx, sy] = cam.toScreen(pose.x, pose.y);
+      const hl = carLen * 0.5, hw = carW * 0.5;
 
-    // Draw trailing car then leading car along train axis (+x is forward nose)
-    for (let c = 0; c < 2; c++) {
-      const x0 = c === 0 ? -carLen - gap * 0.5 : gap * 0.5;
-      const bodyCol = t.kind === "ic" ? "#f4c414" : "#eef2f6";
-      const bandCol = t.kind === "ic" ? "#003082" : "#f4c414";
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(pose.ang);
+
+      // Soft warm ground drop-shadow aligned to the track
+      ctx.fillStyle = "rgba(20, 14, 6, 0.36)";
       ctx.beginPath();
-      ctx.roundRect(x0, -carW / 2, carLen, carW, carW * 0.35);
+      ctx.roundRect(-hl + 0.8, -hw + 1.0, carLen, carW, hw * 0.72);
+      ctx.fill();
+
+      // Coach body (tapered rounded ends like a Koploper / VIRM streamliner)
+      ctx.beginPath();
+      ctx.roundRect(-hl, -hw, carLen, carW, hw * 0.78);
       ctx.fillStyle = bodyCol;
       ctx.fill();
 
-      // NS stripe / window band
+      // Central livery stripe / window row
       ctx.fillStyle = bandCol;
-      ctx.fillRect(x0 + carLen * 0.12, -carW * 0.24, carLen * 0.72, carW * 0.48);
+      ctx.fillRect(-hl * 0.72, -hw * 0.42, carLen * 0.72, carW * 0.42);
 
-      // Leading blue nose cap on Intercity or Sprinter front cab
-      if (c === 1) {
-        ctx.fillStyle = "#003082";
+      // Painted miniature roof highlight ridge along top edge
+      ctx.fillStyle = roofHighlight;
+      ctx.fillRect(-hl * 0.76, -hw * 0.82, carLen * 0.74, Math.max(0.7, carW * 0.22));
+
+      // Streamlined front cab cap + warm brass headlight on lead unit
+      if (isLead) {
+        ctx.fillStyle = "#264878";
         ctx.beginPath();
-        ctx.roundRect(x0 + carLen * 0.74, -carW * 0.42, carLen * 0.24, carW * 0.84, carW * 0.25);
+        ctx.roundRect(hl * 0.32, -hw * 0.88, carLen * 0.34, carW * 0.88, [0, hw * 0.8, hw * 0.8, 0]);
         ctx.fill();
-        // Warm front headlight dot
-        ctx.fillStyle = "#fff8cf";
+        ctx.fillStyle = "#faf1d6";
         ctx.beginPath();
-        ctx.arc(x0 + carLen - 1.1, 0, Math.max(0.8, carW * 0.17), 0, Math.PI * 2);
+        ctx.arc(hl - Math.max(0.9, carLen * 0.08), 0, Math.max(0.65, carW * 0.16), 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.strokeStyle = "rgba(18, 24, 34, 0.88)";
+      // Warm charcoal-ink outline matching sites.js / improvements.js
+      ctx.strokeStyle = inkCol;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.roundRect(x0, -carW / 2, carLen, carW, carW * 0.35);
+      ctx.roundRect(-hl, -hw, carLen, carW, hw * 0.78);
       ctx.stroke();
+
+      ctx.restore();
     }
-    ctx.restore();
   }
   ctx.restore();
 }

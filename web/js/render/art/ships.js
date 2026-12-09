@@ -9,35 +9,35 @@ export const SHIP_MIN_RPX = 10;
 // Nieuwe Maas, Waal / Rhine, Noordzeekanaal / Het IJ, Amsterdam-Rijnkanaal, IJsselmeer, IJssel, Westerschelde & Marsdiep.
 const CORRIDORS = [
   {
-    id: "waterweg", kind: "container", speed: 4.8, ships: 3,
+    id: "waterweg", kind: "container", speed: 2.2, ships: 3,
     pts: [[69.8, 197.6], [79.4, 201.1], [88.2, 207.3], [99.9, 209.2], [106.8, 208.2], [113.6, 208.2]],
   },
   {
-    id: "waal", kind: "barge", speed: 4.0, ships: 4,
+    id: "waal", kind: "barge", speed: 1.8, ships: 4,
     pts: [[116.3, 218.3], [137.7, 217.5], [156.3, 219.1], [170.1, 211.8], [199.0, 215.1], [216.9, 214.4]],
   },
   {
-    id: "het_ij", kind: "container", speed: 4.2, ships: 2,
+    id: "het_ij", kind: "container", speed: 1.9, ships: 2,
     pts: [[100.7, 145.8], [112.3, 146.7], [127.8, 151.6], [133.3, 155.9], [137.3, 157.2]],
   },
   {
-    id: "ark", kind: "barge", speed: 3.6, ships: 2,
+    id: "ark", kind: "barge", speed: 1.6, ships: 2,
     pts: [[137.3, 157.2], [139.4, 161.7], [142.7, 178.4], [145.4, 188.4], [163.9, 201.8]],
   },
   {
-    id: "ijsselmeer", kind: "barge", speed: 4.2, ships: 2,
+    id: "ijsselmeer", kind: "barge", speed: 1.9, ships: 2,
     pts: [[142.8, 156.2], [159.2, 140.6], [170.0, 135.1], [191.7, 131.7]],
   },
   {
-    id: "ijssel", kind: "barge", speed: 3.4, ships: 2,
+    id: "ijssel", kind: "barge", speed: 1.5, ships: 2,
     pts: [[193.1, 132.8], [209.4, 141.6], [217.8, 170.4], [221.4, 182.6]],
   },
   {
-    id: "schelde", kind: "container", speed: 4.6, ships: 2,
+    id: "schelde", kind: "container", speed: 2.1, ships: 2,
     pts: [[22.8, 256.5], [40.8, 259.2], [57.9, 270.2], [82.4, 265.7]],
   },
   {
-    id: "marsdiep", kind: "ferry", speed: 2.2, ships: 1,
+    id: "marsdiep", kind: "ferry", speed: 1.1, ships: 1,
     pts: [[125.3, 91.2], [126.5, 87.3]],
   },
 ];
@@ -161,30 +161,30 @@ export function drawShips(ctx, sim, cam, w, state) {
     ctx.lineTo(hl * 0.55, hw);
     ctx.lineTo(-hl, hw);
     ctx.closePath();
-    ctx.fillStyle = s.kind === "container" ? "#9e3326" : s.kind === "ferry" ? "#1e5ca8" : "#2e4638";
+    ctx.fillStyle = s.kind === "container" ? "#913b2d" : s.kind === "ferry" ? "#26558f" : "#354b3e";
     ctx.fill();
-    ctx.strokeStyle = "rgba(18, 24, 30, 0.88)";
+    ctx.strokeStyle = "rgba(28, 20, 10, 0.88)";
     ctx.lineWidth = 0.85;
     ctx.stroke();
 
     if (s.kind === "ferry") {
-      // White TESO passenger deckhouse
-      ctx.fillStyle = "#f4f7fb";
+      // Cream TESO passenger deckhouse
+      ctx.fillStyle = "#f2ebda";
       ctx.fillRect(-hl * 0.55, -hw * 0.68, len * 0.65, wid * 0.68);
-      ctx.fillStyle = "#2b73c2";
+      ctx.fillStyle = "#31689e";
       ctx.fillRect(-hl * 0.12, -hw * 0.42, len * 0.24, wid * 0.42);
     } else {
-      // Container cargo stacks + white bridge aft
+      // Muted cargo stacks + cream bridge aft matching trade-route palette
       const boxes = s.kind === "container" ? 3 : 2;
-      const colors = ["#d86232", "#2b829e", "#e0a932"];
+      const colors = ["#b85b37", "#366c85", "#c9973e"];
       const bx0 = -hl * 0.32;
       const bw = (len * 0.72) / boxes;
       for (let b = 0; b < boxes; b++) {
         ctx.fillStyle = colors[b % colors.length];
         ctx.fillRect(bx0 + b * bw + 0.5, -hw * 0.68, Math.max(1.5, bw - 1), wid * 0.68);
       }
-      // White wheelhouse at stern
-      ctx.fillStyle = "#f5f4ef";
+      // Cream wheelhouse at stern
+      ctx.fillStyle = "#f2ebda";
       ctx.fillRect(-hl * 0.82, -hw * 0.66, len * 0.2, wid * 0.66);
     }
 
