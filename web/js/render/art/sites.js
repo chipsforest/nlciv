@@ -479,7 +479,7 @@ export const WONDER_KINDS = {
 export const WONDER_MOTIFS = {
   natural: ["peak", "canyon", "forest", "desert", "geyser", "coast", "bridge", "dam", "arch", "obelisk"],
   university: ["hall", "redhall", "spire"],
-  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace", "zaans", "giethoorn", "racetrack"],
+  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace", "zaans", "giethoorn", "racetrack", "space", "dolmen", "castle"],
 };
 export const MOTIF_LABELS = {
   peak: "Snow peak", canyon: "Canyon", forest: "Forest", desert: "Desert", geyser: "Hot springs & geysers", coast: "Coast & lighthouse",
@@ -489,6 +489,7 @@ export const MOTIF_LABELS = {
   flight: "First flight", spike: "Golden spike", memorial: "Memorial arch",
   chipfab: "EUV lithography fab", tulips: "Tulip gardens", windmill: "Polder windmills", barrier: "Storm surge barrier", palace: "Peace Palace",
   zaans: "Zaanse Schans timber mills", giethoorn: "Giethoorn canal village", racetrack: "Formula 1 circuit",
+  space: "Space research centre", dolmen: "Neolithic hunebed", castle: "Moated gothic castle",
 };
 const FALLBACK = { natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"] };
 
