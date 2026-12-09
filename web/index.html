@@ -3,20 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>nlciv — the Netherlands as a strategy game</title>
-  <meta name="description" content="The real Netherlands drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public Dutch data.">
+  <title>nlciv — The Netherlands as an Interactive Strategy Map | CBS &amp; Open Data Atlas</title>
+  <meta name="description" content="Explore the Netherlands as a 4X hex strategy map: 1,553 hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 CBS data lenses, and 55 Dutch landmarks &amp; wonders.">
+  <meta name="keywords" content="Netherlands map, Dutch open data, CBS StatLine map, hex map Netherlands, Kadaster TOP250NL, Dutch cities GDP, Dutch municipalities data, interactive map Nederland, datavisualisatie Nederland, Civ strategy map">
+  <meta name="author" content="Gustavo Carrera">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#131e2a">
+  <link rel="canonical" href="https://dutchciv.trainroulette.me/">
+  <link rel="manifest" href="site.webmanifest">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='c'%3E%3Ccircle cx='32' cy='32' r='25'/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Cg clip-path='url(%23c)'%3E%3Crect x='7' y='7' width='50' height='16.7' fill='%23ae1c28'/%3E%3Crect x='7' y='23.7' width='50' height='16.6' fill='%23ffffff'/%3E%3Crect x='7' y='40.3' width='50' height='16.7' fill='%2321468b'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23120d06' stroke-opacity='.25' stroke-width='1.5'/%3E%3C/svg%3E">
-  <!-- Social cards. There is no live site yet, so there is no canonical URL and no preview image (crawlers need absolute
-       URLs). When a copy is published, add <link rel="canonical">, og:image and twitter:image with its absolute address. -->
+  <!-- Open Graph / LinkedIn / Facebook -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="nlciv">
-  <meta property="og:title" content="The Netherlands as a strategy-game map">
-  <meta property="og:description" content="The real Netherlands drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public Dutch data.">
-  <meta property="og:url" content="https://github.com/chipsforest/nlciv">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="The Netherlands as a strategy-game map">
-  <meta name="twitter:description" content="The real Netherlands drawn like a 4X strategy map, from public Dutch data.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="nl_NL">
+  <meta property="og:title" content="nlciv — The Netherlands as an Interactive Strategy Map">
+  <meta property="og:description" content="Explore 1,553 hexes, 342 municipalities, 56 cities, 2,447 dorpen, 24 CBS data lenses, and 55 landmarks built 100% from real Dutch open data (CBS, PDOK, Kadaster, KNMI, RVO).">
+  <meta property="og:url" content="https://dutchciv.trainroulette.me/">
+  <meta property="og:image" content="https://dutchciv.trainroulette.me/og-image.png">
+  <meta property="og:image:secure_url" content="https://dutchciv.trainroulette.me/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="838">
+  <meta property="og:image:alt" content="Interactive hex strategy map of the Netherlands showing Dutch cities, GDP yields, coastlines, and open-data terrain">
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="nlciv — The Netherlands as an Interactive Strategy Map">
+  <meta name="twitter:description" content="56 Dutch cities, 2,447 dorpen, 24 CBS data lenses &amp; 55 wonders rendered as a 4X strategy map from real public data.">
+  <meta name="twitter:image" content="https://dutchciv.trainroulette.me/og-image.png">
+  <meta name="twitter:image:alt" content="Interactive hex strategy map of the Netherlands showing Dutch cities, GDP yields, and coastline terrain">
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": ["WebApplication", "Dataset"],
+    "name": "nlciv — The Netherlands as a Strategy Map",
+    "alternateName": "nlciv — Nederland als Strategiekart",
+    "description": "Interactive hex-grid 4X strategy atlas of the Netherlands built from public Dutch statistics across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses and 55 landmarks.",
+    "url": "https://dutchciv.trainroulette.me/",
+    "image": "https://dutchciv.trainroulette.me/og-image.png",
+    "screenshot": "https://dutchciv.trainroulette.me/og-image.png",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "browserRequirements": "Requires JavaScript and HTML5 Canvas",
+    "inLanguage": ["en", "nl"],
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "codeRepository": "https://github.com/chipsforest/nlciv",
+    "spatialCoverage": {
+      "@type": "Country",
+      "name": "Netherlands"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Gustavo Carrera",
+      "url": "https://www.linkedin.com/in/gustavo-carrera/"
+    },
+    "isBasedOn": "https://karpathy.ai/usaciv",
+    "keywords": ["Netherlands", "CBS StatLine", "PDOK", "Kadaster", "KNMI", "RVO", "DUO", "Open Data", "Data Visualization", "Hex Map"]
+  }
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -76,6 +122,14 @@
   </div>
 
   <div id="loading">Surveying the land…</div>
+  <main class="sr-only" aria-label="About nlciv">
+    <h1>nlciv — The Netherlands as an Interactive Strategy Map</h1>
+    <p>An open-data hex strategy atlas of the Netherlands built from CBS StatLine, PDOK, Kadaster (TOP250NL &amp; BAG), KNMI, RVO and DUO statistics across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities and 2,447 dorpen.</p>
+    <p>Explore 24 data map lenses including population density, household income, 4-year population growth, WOZ home values, homeownership vs. rental share, HBO/WO degrees, tech occupations, earthquakes, and land use. Inspect major cities such as Amsterdam, Rotterdam, Den Haag, Utrecht, Eindhoven, Groningen, Tilburg, Almere, Breda, Nijmegen, Haarlem, and Zaanstad alongside 55 wonders &amp; landmarks including ASML, Keukenhof, Kinderdijk, Zaanse Schans, Giethoorn, Delta Works (Maeslantkering &amp; Oosterscheldekering), Afsluitdijk, Peace Palace, Circuit Zandvoort, ESA ESTEC, Hunebedden, and Kasteel De Haar.</p>
+  </main>
+  <noscript>
+    <p>nlciv is an interactive hex strategy map of the Netherlands built from CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO open data. Please enable JavaScript to explore the interactive map at <a href="https://dutchciv.trainroulette.me/">dutchciv.trainroulette.me</a>.</p>
+  </noscript>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

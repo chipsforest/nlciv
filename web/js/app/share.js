@@ -5,7 +5,7 @@ import { icon } from "../ui/icon.js";
 // The address printed on shared images. There is no live site yet, so it is the project page; set it to the published
 // site (e.g. "example.com/nlciv") once there is one. When left empty, the page's own host and path are used, except on
 // a local dev server, where SITE_FALLBACK is printed.
-export const SITE_URL = "github.com/chipsforest/nlciv";
+export const SITE_URL = "dutchciv.trainroulette.me";
 const SITE_FALLBACK = "nlciv";
 
 export function siteLabel() {
@@ -108,9 +108,15 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.fill();
   ctx.beginPath();
   ctx.arc(ex, cy, 24.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#2a4d8f";
-  ctx.fill();
-  star(ctx, ex, cy + 1, 14, 6, "#f8f0d8");
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = "#ae1c28";
+  ctx.fillRect(ex - 25, cy - 25, 50, 16.7);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(ex - 25, cy - 8.3, 50, 16.6);
+  ctx.fillStyle = "#21468b";
+  ctx.fillRect(ex - 25, cy + 8.3, 50, 16.7);
+  ctx.restore();
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";

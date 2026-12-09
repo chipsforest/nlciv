@@ -1,0 +1,17 @@
+{
+  "name": "nlciv — The Netherlands as a Strategy Map",
+  "short_name": "nlciv",
+  "description": "Interactive Civilization-style hex strategy map of the Netherlands built from real CBS StatLine, PDOK, Kadaster, KNMI, RVO & DUO open data.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c2238",
+  "theme_color": "#131e2a",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/og-image.png",
+      "sizes": "1600x838",
+      "type": "image/png"
+    }
+  ]
+}
