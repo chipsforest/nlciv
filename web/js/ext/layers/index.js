@@ -14,6 +14,7 @@ const TOGGLES = [
   { id: "roads", label: "Roads", icon: "t-road", def: true, title: "Motorways and main roads (Kadaster TOP250NL, as map art)", layers: ["roads"] },
   { id: "rail", label: "Railways", icon: "t-rail", def: true, title: "Passenger and freight-only rail lines (Kadaster TOP250NL, as map art)", layers: ["rail"] },
   { id: "hubs", label: "Ports & airports", icon: "d-harbor", def: true, title: "Seaports and airports (CBS statistics)", layers: ["hubs"] },
+  { id: "military", label: "Military bases", icon: "a-military", def: true, title: "Royal Netherlands Navy, Air Force & Army installations and training ranges", layers: ["forts", "restricted", "plates"] },
   { id: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Dutch National Parks, Ramsar wetlands, research universities and iconic landmarks", layers: ["wonders", "protected", "plates"] },
 ];
 
@@ -38,7 +39,7 @@ export function install(app) {
     model.setData(name, data);
     app.requestDraw();
   };
-  for (const name of ["infrastructure", "wonders"]) {
+  for (const name of ["infrastructure", "wonders", "military"]) {
     if (app.data[name] !== undefined) apply(name, app.data[name]);
     else app.loadData(name).then((d) => apply(name, d), (err) => console.warn(`map layers: ${name} failed to load`, err));
   }

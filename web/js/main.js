@@ -4,11 +4,14 @@ import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { drawVillages } from "./render/villages.js";
 import { createTrainSim, stepTrains, drawTrains, TRAIN_MIN_RPX } from "./render/art/trains.js";
+import { createShipSim, stepShips, drawShips, SHIP_MIN_RPX } from "./render/art/ships.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showVillageTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
 import { openStatePanel } from "./ui/statePanel.js";
+import { openCountyPanel } from "./ui/countyPanel.js";
+import { syncLangUI, toggleLang, onLangChange } from "./ui/i18n.js";
 import { installSheetSwipe } from "./ui/infoPanel.js";
 import { initPedia } from "./ui/pedia.js";
 import { initYieldReports } from "./ui/yieldReport.js";
@@ -38,7 +41,7 @@ async function loadJSON(name, optional = false) {
 
 // Optional data files (docs/DATA_CONTRACTS.md). Small map-layer files are fetched right after the first frame; the
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
-const EAGER_DATA = ["infrastructure", "wonders", "villages"];
+const EAGER_DATA = ["infrastructure", "wonders", "villages", "military"];
 const DATA_NAME = /^[a-z0-9_-]+$/;
 
 // render/snapshot.js draws a whole view into any canvas; optional, with a local fallback.
@@ -86,6 +89,8 @@ async function main() {
   let hits = [];
   let villageHits = [];
   let trainSim = null;
+  let shipSim = createShipSim(w);
+  let pendingHashVillage = null;
   let queued = false;
   let userMoved = false;
   let gestureZoom = false; // a two-finger pinch is in progress: keep blitting the scaled cache, render at the end
@@ -247,6 +252,7 @@ async function main() {
     if (state.highlight) drawHighlight(ctx, cam, w, state, { resourceHits: cache.hits.resources, items: resources?.items, cityById });
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (waterActive()) drawShips(ctx, shipSim, cam, w, state);
     if (railActive()) drawTrains(ctx, trainSim, cam, w, state);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
@@ -264,6 +270,7 @@ async function main() {
     const dt = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
     const moving = cam.step(dt);
     if (railActive()) stepTrains(trainSim, now);
+    if (waterActive()) stepShips(shipSim, now);
     draw(moving);
     lastFrame = moving ? now : 0;
     const camSig = `${cam.x},${cam.y},${cam.scale}`;
@@ -280,8 +287,8 @@ async function main() {
       url.schedule();
     }
     if (moving) requestDraw();
-    else if ((selectionAnimates() || trainsAnimate()) && !document.hidden && !animTimer) {
-      // Keep the selected state's border and NS passenger trains animating, at a gentle frame rate.
+    else if ((selectionAnimates() || trainsAnimate() || shipsAnimate()) && !document.hidden && !animTimer) {
+      // Keep the selected state's border, NS passenger trains and vessels animating at a gentle frame rate.
       animTimer = setTimeout(() => { animTimer = 0; requestDraw(); }, SELECT_ANIM_MS);
     }
   }
@@ -290,7 +297,13 @@ async function main() {
     const l = staticLayers.find((x) => x.id === "rail");
     return !l || typeof l.visible !== "function" || l.visible() !== false;
   };
+  const waterActive = () => {
+    if (!shipSim || w.grid.R * cam.scale < SHIP_MIN_RPX) return false;
+    const l = staticLayers.find((x) => x.id === "hubs");
+    return !l || typeof l.visible !== "function" || l.visible() !== false;
+  };
   const trainsAnimate = () => railActive() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const shipsAnimate = () => waterActive() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // render/map.js says whether the selected state's border pulses (off with prefers-reduced-motion).
   function selectionAnimates() {
     if (typeof mapRender.isAnimating === "function") return !!mapRender.isAnimating(state);
@@ -591,6 +604,18 @@ async function main() {
   }
 
   const VILLAGE_HEX_PX = 68;
+  function findVillageByHash(ref) {
+    if (!ref || !state.villages?.length) return null;
+    const raw = String(ref).trim();
+    const [nm, gm] = raw.split("|");
+    const target = plain(nm || raw);
+    if (gm) {
+      const exact = state.villages.find((v) => v.gm === gm && plain(v.name) === target);
+      if (exact) return exact;
+    }
+    return state.villages.find((v) => plain(v.name) === target) || null;
+  }
+
   function selectVillage(v, { fly = false } = {}) {
     if (!v) return clearSelection();
     state.selectedVillage = v;
@@ -599,8 +624,21 @@ async function main() {
       flyToVisible(v.x, v.y, s);
     }
     const parentCity = v.city ? cityById.get(v.city) : null;
-    if (parentCity) selectCity(parentCity, { fly: false, keepVillage: true });
-    else selectState(v.state, { fly: false, keepVillage: true });
+    if (parentCity) {
+      selectCity(parentCity, { fly: false, keepVillage: true });
+    } else {
+      state.selectedCity = null;
+      state.selectedState = v.state >= 0 ? v.state : null;
+      loadData("counties").then((counties) => {
+        if (state.selectedVillage !== v) return;
+        if (counties?.rows?.length) {
+          openCountyPanel(v, { ...panelCtx(), counties });
+        } else if (v.state >= 0) {
+          app.panels.state(v.state, panelCtx());
+        }
+      });
+      afterSelect();
+    }
     announce(`${v.name}, ${v.muni} selected.`);
   }
 
@@ -649,7 +687,8 @@ async function main() {
     // A flight is not "busy": read() reports its destination. Pans and wheel zooms are, until they settle.
     busy: () => cam.moving && !cam.flight && !held.size,
     read() {
-      const sel = state.selectedCity ? { city: state.selectedCity.id }
+      const sel = state.selectedVillage ? { village: `${state.selectedVillage.name}|${state.selectedVillage.gm}` }
+        : state.selectedCity ? { city: state.selectedCity.id }
         : state.selectedState != null ? {
           state: stateHashRef && stateHashRef.idx === state.selectedState ? stateHashRef.raw : w.raw.states[state.selectedState]?.fips,
         } : {};
@@ -668,11 +707,24 @@ async function main() {
       const city = p.city ? cities.find((c) => c.id === p.city) : null;
       const sIdx = p.state ? stateFromHash(p.state) : -1;
       stateHashRef = sIdx >= 0 ? { idx: sIdx, raw: p.state } : null;
-      if (city) {
-        if (city !== state.selectedCity) selectCity(city, { fly: !p.at });
-      } else if (sIdx >= 0) {
-        if (sIdx !== state.selectedState) selectState(sIdx, { fly: !p.at });
-      } else if (state.selectedCity || state.selectedState != null) clearSelection();
+      if (p.village) {
+        const v = findVillageByHash(p.village);
+        if (v) {
+          pendingHashVillage = null;
+          if (v !== state.selectedVillage) selectVillage(v, { fly: !p.at });
+        } else {
+          pendingHashVillage = p.village;
+        }
+      } else {
+        pendingHashVillage = null;
+        if (city) {
+          if (city !== state.selectedCity) selectCity(city, { fly: !p.at });
+        } else if (sIdx >= 0) {
+          if (sIdx !== state.selectedState) selectState(sIdx, { fly: !p.at });
+        } else if (state.selectedCity || state.selectedState != null || state.selectedVillage != null) {
+          clearSelection();
+        }
+      }
       if (p.at) {
         const [x, y, z] = p.at;
         const s = cam.clampScale(fitScale() * 2 ** z);
@@ -684,7 +736,7 @@ async function main() {
           cam.clamp();
         } else cam.flyTo(x, y, s, 650);
         userMoved = true;
-      } else if (!initial && !city && sIdx < 0) {
+      } else if (!initial && !city && sIdx < 0 && !p.village) {
         const h = homeView();
         cam.flyTo(h.x, h.y, h.s, 650);
         userMoved = false;
@@ -702,6 +754,15 @@ async function main() {
   setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
   setBtn("btn-help", icon("help", "?", { size: 15 }));
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">Almanac</span>`);
+  document.getElementById("btn-lang")?.addEventListener("click", () => toggleLang());
+  syncLangUI();
+  onLangChange(() => {
+    renderTopbar(nation);
+    if (state.selectedVillage) selectVillage(state.selectedVillage, { fly: false });
+    else if (state.selectedCity) selectCity(state.selectedCity, { fly: false });
+    else if (state.selectedState != null) selectState(state.selectedState, { fly: false });
+    requestDraw();
+  });
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
   document.querySelector(".search-kbd")?.setAttribute("title", "Press / or Ctrl K to search");
@@ -712,19 +773,46 @@ async function main() {
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
       else if (r.kind === "village") selectVillage(r.village, { fly: true });
-      else selectState(r.index, { fly: true });
+      else if (r.kind === "state") selectState(r.index, { fly: true });
+      else if (r.item) {
+        const { x, y, name, cell } = r.item;
+        const s = Math.min(cam.maxScale, Math.max(cam.scale, 48 / w.grid.R));
+        flyToVisible(x, y, s);
+        if (cell != null && cell >= 0) {
+          state.hoverCell = cell;
+          state.highlight = { cells: new Set([cell]), color: "#f2c94c" };
+          setTimeout(() => {
+            if (state.highlight?.cells?.has(cell)) {
+              state.highlight = null;
+              requestDraw();
+            }
+          }, 2800);
+        }
+        toast(name);
+        requestDraw();
+      }
     },
   });
   events.on("data", ({ name, data }) => {
     if (name === "villages") {
       state.villages = data?.villages || [];
       search.setVillages(state.villages);
+      if (pendingHashVillage) {
+        const v = findVillageByHash(pendingHashVillage);
+        pendingHashVillage = null;
+        if (v) selectVillage(v, { fly: !parseHashFromLoc() });
+      }
       requestDraw();
+    } else if (name === "wonders" && data?.wonders) {
+      search.setExtras("wonder", data.wonders);
     } else if (name === "infrastructure" && data) {
+      search.setExtras("port", data.ports || []);
+      search.setExtras("airport", data.airports || []);
       trainSim = createTrainSim(w, data, cities);
       requestDraw();
     }
   });
+  const parseHashFromLoc = () => /[?&]at=|^#at=|&at=/.test(location.hash);
 
   const toastEl = document.getElementById("toast");
   let toastTimer = 0;

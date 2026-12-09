@@ -381,6 +381,39 @@ DUTCH_LANDMARKS = [
         "fact": "Historic Formula 1 track nestled in the North Sea dunes, famous for banked Hugenholtzbocht & Arie Luyendijkbocht corners.",
         "unit_type": "Motorsport",
     },
+    {
+        "id": "landmark-estec",
+        "name": "ESA ESTEC",
+        "short": "ESA ESTEC",
+        "lon": 4.4197,
+        "lat": 52.2165,
+        "municipality": "GM0575",  # Noordwijk
+        "subtitle": "European Space Research and Technology Centre · Noordwijk",
+        "fact": "The European Space Agency's largest establishment and spacecraft testing hub, home to thermal-vacuum and acoustic test facilities.",
+        "unit_type": "Space Research",
+    },
+    {
+        "id": "landmark-hunebedden",
+        "name": "Hunebedden (Borger)",
+        "short": "Hunebedden",
+        "lon": 6.7975,
+        "lat": 52.9310,
+        "municipality": "GM1681",  # Borger-Odoorn
+        "subtitle": "Neolithic megalithic tombs · Hondsrug, Drenthe",
+        "fact": "5,000-year-old Funnelbeaker megalithic burial monuments built from Ice Age Scandinavian boulders along the Hondsrug.",
+        "unit_type": "Prehistoric Monument",
+    },
+    {
+        "id": "landmark-de-haar",
+        "name": "Kasteel De Haar",
+        "short": "Kasteel De Haar",
+        "lon": 4.9862,
+        "lat": 52.1214,
+        "municipality": "GM0344",  # Utrecht (Haarzuilens)
+        "subtitle": "Neo-Gothic moated castle · Haarzuilens",
+        "fact": "The largest castle in the Netherlands, restored from medieval ruins by Pierre Cuypers in 1892 amidst moats and landscaped parks.",
+        "unit_type": "Historic Castle",
+    },
 ]
 
 

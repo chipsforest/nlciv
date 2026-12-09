@@ -1,22 +1,24 @@
 // Top-bar search over cities and states: prefix matches first, then word-prefix, then substring; ties by population.
-import { esc, popShort } from "../format.js";
+import { esc, popShort, compact } from "../format.js";
 import { icon } from "../ui/icon.js";
+import { t, onLangChange } from "../ui/i18n.js";
 
-const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const MAX = 8;
 
 /**
- * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'village'|'state', city?, village?, index?})}
+ * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'village'|'state'|'wonder'|'port'|'airport', ...})}
  */
 export function initSearch(opts) {
   const input = document.getElementById("search-input");
   const box = document.getElementById("search-results");
-  if (!input || !box) return { focus() {}, close() {}, setVillages() {}, get isOpen() { return false; } };
+  if (!input || !box) return { focus() {}, close() {}, setVillages() {}, setExtras() {}, get isOpen() { return false; } };
   // The full placeholder only fits the wide search box; narrower ones say just "Search".
   const narrow = matchMedia("(max-width: 1120px)");
-  const setPlaceholder = () => (input.placeholder = narrow.matches ? "Search" : "Search cities, dorpen & provinces");
+  const setPlaceholder = () => (input.placeholder = narrow.matches ? t("searchPlaceholderNarrow") : t("searchPlaceholderWide"));
   setPlaceholder();
   narrow.addEventListener?.("change", setPlaceholder);
+  onLangChange(setPlaceholder);
 
   const entries = [];
   const stateNames = (opts.states || []).map((s) => s?.name || "");
@@ -41,6 +43,38 @@ export function initSearch(opts) {
         kind: "village", village: v, name: v.name, n: norm(v.name), full: norm(`${v.muni} ${prov}`),
         pop: v.pop || 0, sub, label: v.name,
       });
+    }
+  }
+
+  function setExtras(kind, items) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].kind === kind) entries.splice(i, 1);
+    }
+    for (const item of items || []) {
+      if (kind === "wonder") {
+        const mt = item.metrics || {};
+        const sub = mt.subtitle || (mt.unit_type ? `${mt.unit_type}${item.state ? ` · ${item.state}` : ""}` : item.state || "Wonder");
+        entries.push({
+          kind: "wonder", item, name: item.name, n: norm(`${item.name} ${item.short || ""}`),
+          full: norm(`${sub} ${mt.place || ""}`), pop: 40000 - (item.rank || 50) * 200,
+          sub, label: item.name, metric: mt.enrollment ? compact(mt.enrollment) : item.kind === "landmark" ? "★" : "",
+        });
+      } else if (kind === "port") {
+        const sub = `#${item.rank} port · ${item.state || ""}`;
+        entries.push({
+          kind: "port", item, name: item.name, n: norm(item.name),
+          full: norm(`${item.type || ""} ${item.state || ""}`), pop: 60000 - (item.rank || 10) * 500,
+          sub, label: item.name, metric: item.tons ? `${compact(item.tons)} t` : "",
+        });
+      } else if (kind === "airport") {
+        const label = `${item.name}${item.id ? ` (${item.id})` : ""}`;
+        const sub = `Airport · ${item.city || item.state || ""}`;
+        entries.push({
+          kind: "airport", item, name: label, n: norm(`${item.name} ${item.id || ""}`),
+          full: norm(`${item.city || ""} ${item.state || ""}`), pop: 55000,
+          sub, label, metric: item.enplanements ? `${compact(item.enplanements)} pax` : "",
+        });
+      }
     }
   }
 
@@ -79,7 +113,7 @@ export function initSearch(opts) {
 
   function render() {
     if (!results.length) {
-      box.innerHTML = input.value.trim() ? `<div class="sr-empty">No city, dorp or province matches “${esc(input.value.trim())}”</div>` : "";
+      box.innerHTML = input.value.trim() ? `<div class="sr-empty">${t("searchNoMatch")} “${esc(input.value.trim())}”</div>` : "";
       box.hidden = !input.value.trim();
       input.setAttribute("aria-expanded", String(!box.hidden));
       input.removeAttribute("aria-activedescendant");
@@ -87,11 +121,19 @@ export function initSearch(opts) {
       return;
     }
     const villageDot = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.4" fill="currentColor" opacity="0.88"/></svg>';
+    const srIcon = (k) => {
+      if (k === "state") return icon("terrain", "🗺️", { size: 16 });
+      if (k === "village") return villageDot;
+      if (k === "wonder") return icon("w-landmark", "🏛️", { size: 16 });
+      if (k === "port") return icon("d-harbor", "⚓", { size: 16 });
+      if (k === "airport") return icon("c-airport", "✈️", { size: 16 });
+      return icon("pop", "🏙️", { size: 16 });
+    };
     box.innerHTML = results
       .map((e, i) => `<div class="sr-item ${i === sel ? "sel" : ""}" role="option" id="sr-${i}" aria-selected="${i === sel}" data-i="${i}">
-        <span class="sr-ic">${e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : e.kind === "village" ? villageDot : icon("pop", "🏙️", { size: 16 })}</span>
+        <span class="sr-ic">${srIcon(e.kind)}</span>
         <span class="sr-main"><b>${esc(e.label)}</b><span class="sr-sub">${esc(e.sub)}</span></span>
-        <span class="sr-pop">${e.pop ? popShort(e.pop) : ""}</span></div>`)
+        <span class="sr-pop">${e.metric ? esc(e.metric) : e.pop ? popShort(e.pop) : ""}</span></div>`)
       .join("");
     box.hidden = false;
     input.setAttribute("aria-expanded", "true");
@@ -106,13 +148,10 @@ export function initSearch(opts) {
     close();
     input.value = "";
     input.blur();
-    opts.onPick(
-      e.kind === "city"
-        ? { kind: "city", city: e.city }
-        : e.kind === "village"
-          ? { kind: "village", village: e.village }
-          : { kind: "state", index: e.index },
-    );
+    if (e.kind === "city") opts.onPick({ kind: "city", city: e.city });
+    else if (e.kind === "village") opts.onPick({ kind: "village", village: e.village });
+    else if (e.kind === "state") opts.onPick({ kind: "state", index: e.index });
+    else opts.onPick({ kind: e.kind, item: e.item });
   }
 
   function close() {
@@ -182,6 +221,7 @@ export function initSearch(opts) {
       input.blur();
     },
     setVillages,
+    setExtras,
     query,
     get isOpen() { return document.activeElement === input || !box.hidden; },
   };

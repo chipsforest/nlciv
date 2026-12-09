@@ -2,6 +2,7 @@ import { css } from "../color.js";
 import { esc, popShort } from "../format.js";
 import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel } from "./infoPanel.js";
+import { t, isNl } from "./i18n.js";
 
 /**
  * Opens the panel for state `idx` (index into world.json states / states.json).
@@ -39,13 +40,13 @@ export function openStatePanel(idx, ctx) {
     sub: `${esc(abbr)}${geo.fips ? ` · code ${esc(geo.fips)}` : ""}`,
     headExtra: hasEcon ? popLine(st, growthSpan(st, n)) : "",
     sections: [
-      st.yields && { title: "Yields · rank among provinces", html: `<div class="yield-grid">${yieldGrid(nation, st.yields, st.ranks, count)}</div>` },
-      hasEcon && { title: "Amenities &amp; Housing", html: amenities(st, n) + gdpRow(st) },
-      st.jobs && { title: "Top industries · where people work", html: industries(st, nation, 8) },
-      { title: "Biggest cities", html: cityRows },
-      !hasEcon && { title: "Data", html: `<p class="muted">Province statistics are not in this data build (states.json is missing).</p>` },
+      st.yields && { title: t("yieldsStateTitle"), html: `<div class="yield-grid">${yieldGrid(nation, st.yields, st.ranks, count)}</div>` },
+      hasEcon && { title: t("amenitiesTitle"), html: amenities(st, n) + gdpRow(st) },
+      st.jobs && { title: t("industriesTitle"), html: industries(st, nation, 8) },
+      { title: t("biggestCitiesTitle"), html: cityRows },
+      !hasEcon && { title: t("dataMissingTitle"), html: `<p class="muted">${isNl() ? "Provinciegegevens ontbreken in deze dataset." : "Province statistics are not in this data build (states.json is missing)."}</p>` },
     ],
-    foot: `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}. Ranks are among the ${count} mapped provinces (1 = largest).`,
+    foot: `${isNl() ? "Bron" : "Source"}: ${esc(nation.vintage)}${nation.gdp_vintage ? `; ${isNl() ? "BBP" : "GDP"}: ${esc(nation.gdp_vintage)}` : ""}.`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

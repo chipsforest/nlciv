@@ -36,6 +36,13 @@ NATION = "NL01"
 GROWTH_SPAN = 4  # years, like the ~4-year window of the US version
 MAX_GROWTH = 0.25  # |growth| beyond this is not a plausible 4-year change: treated as a border change -> None
 AREA_TOLERANCE = 0.005  # a region's area may differ by 0.5% between years (rounding, re-measuring) on the same borders
+# Pre-merger municipal constituent sets (through 2022) so merged cities keep exact constant-border population growth:
+# GM0363 Amsterdam annexed GM0457 Weesp (March 2022, reported separately through Jan 2022);
+# GM1992 Voorne aan Zee formed Jan 2023 from GM0501 Brielle + GM0530 Hellevoetsluis + GM0614 Westvoorne.
+MERGER_BASELINE = {
+    "GM0363": ("GM0363", "GM0457"),
+    "GM1992": ("GM0501", "GM0530", "GM0614"),
+}
 
 YIELD_KEYS = ["food", "production", "gold", "science", "culture"]
 
@@ -305,14 +312,33 @@ class Regional:
     def value(self, code: str, year: int, col: str):
         return num((self.regio.get(code, {}).get(str(year)) or {}).get(col))
 
+    def _constituents(self, code: str, year: int) -> tuple[str, ...] | None:
+        """Constituent pre-merger codes when `code` did not yet reflect the merger in `year`."""
+        parts = MERGER_BASELINE.get(code)
+        if not parts:
+            return None
+        # Only aggregate pre-merger records when `year` differs from end year and at least one absorbed
+        # predecessor has its own area record for `year`.
+        if year != self.end and any(self.value(p, year, AREA) is not None for p in parts if p != code):
+            if all(self.value(p, year, AREA) is not None and self.value(p, year, POP) is not None for p in parts):
+                return parts
+        return None
+
     def same_borders(self, code: str, year: int) -> bool:
         """True when the region's total area in `year` equals its area in the end year (to AREA_TOLERANCE)."""
-        a, b = self.value(code, year, AREA), self.value(code, self.end, AREA)
+        parts = self._constituents(code, year)
+        a = sum(self.value(p, year, AREA) for p in parts) if parts else self.value(code, year, AREA)
+        b = self.value(code, self.end, AREA)
         return a is not None and b is not None and b > 0 and abs(a / b - 1) <= AREA_TOLERANCE
 
     # --- figures
     def population(self, code: str, year: int | None = None):
-        v = self.value(code, self.end if year is None else year, POP)
+        y = self.end if year is None else year
+        parts = self._constituents(code, y)
+        if parts:
+            v = sum(self.value(p, y, POP) for p in parts)
+        else:
+            v = self.value(code, y, POP)
         return int(round(v)) if v else None
 
     def growth(self, code: str) -> tuple[float | None, str | None]:

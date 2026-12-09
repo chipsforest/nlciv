@@ -1,6 +1,7 @@
 // First-visit interactive guided walkthrough (and replayable anytime from Help -> Controls).
 import { esc } from "../format.js";
 import { icon } from "./icon.js";
+import { t, isNl, onLangChange } from "./i18n.js";
 
 const STORAGE_KEY = "nlciv.tour.v1";
 
@@ -16,7 +17,7 @@ function hasDeepLink() {
   const raw = String(location.hash || "").replace(/^#/, "");
   if (!raw) return false;
   const p = new URLSearchParams(raw);
-  return ["city", "state", "lens", "advisor", "at"].some((k) => p.has(k));
+  return ["city", "state", "village", "lens", "advisor", "at"].some((k) => p.has(k));
 }
 
 /** Build the interactive tour overlay. Call `maybeAutoStart()` once extensions have installed. */
@@ -192,20 +193,35 @@ export function initTour({ app, help } = {}) {
     try { s.enter?.(); } catch { /* ignore */ }
     applyRing(s.target);
 
+    const nl = isNl();
+    const titlesNl = [
+      "Welkom in Nederland",
+      "Steden, Iconen & Het IJ",
+      "24 Interactieve Kaartlenzen",
+      "Opbrengsten & Adviesraad",
+      "Zoeken, Delen & Almanak",
+    ];
+    const bodiesNl = [
+      "Elke hex, stad, vaarweg en elk cijfer komt rechtstreeks uit Nederlandse open data (CBS, PDOK, Kadaster, KNMI, RVO). Sleep om te pannen, scroll om te zoomen of volg deze korte rondleiding.",
+      "Elke van de 56 steden heeft eigen skyline-kunst — zoals Amsterdam en Zaanstad langs Het IJ en het Noordzeekanaal. Open het paneel voor geschat BBP (≈), banen en sectoren.",
+      "Kies onderin lenzen om Nederland te kleuren op inkomen, dichtheid, hbo/wo-opleiding, woningmarkt, mentale gezondheid of aardbevingen. Sleep over de legenda om een bereik te isoleren.",
+      "Klik bovenin op elk kengetal voor provinciale en stedelijke ranglijsten, of open de Adviseurs voor diepgaande dashboards voor Economie, Energie, Bevolking, Cultuur en meer.",
+      "Druk op / om steden, dorpen, iconen & provincies te zoeken, R voor energie- en grondstofbronnen, Almanak voor bronvermelding en ? om deze rondleiding opnieuw te starten.",
+    ];
     const last = step === steps.length - 1;
     el.innerHTML = `
       <div class="tour-head">
-        <span class="tour-step">${icon("pedia", "🧭", { size: 13 })} Tour · ${step + 1} / ${steps.length}</span>
+        <span class="tour-step">${icon("pedia", "🧭", { size: 13 })} ${nl ? "Rondleiding" : "Tour"} · ${step + 1} / ${steps.length}</span>
         <button type="button" class="icon-btn tour-close" data-tour="skip" aria-label="Close tour">${icon("close", "✕", { size: 12 })}</button>
       </div>
-      <h3 id="tour-title">${esc(s.title)}</h3>
-      <p class="tour-body">${esc(s.body)}</p>
+      <h3 id="tour-title">${esc(nl ? (titlesNl[step] || s.title) : s.title)}</h3>
+      <p class="tour-body">${esc(nl ? (bodiesNl[step] || s.body) : s.body)}</p>
       <div class="tour-dots" aria-hidden="true">${steps.map((_, i) => `<i${i === step ? ' class="on"' : ""}></i>`).join("")}</div>
       <div class="tour-actions">
-        <button type="button" class="tour-skip" data-tour="skip">Skip tour</button>
+        <button type="button" class="tour-skip" data-tour="skip">${t("skipTour")}</button>
         <div class="tour-nav">
-          ${step > 0 ? `<button type="button" class="tour-btn" data-tour="prev">Back</button>` : ""}
-          <button type="button" class="tour-btn primary" data-tour="${last ? "finish" : "next"}">${last ? "Start exploring" : "Next ›"}</button>
+          ${step > 0 ? `<button type="button" class="tour-btn" data-tour="prev">${t("back")}</button>` : ""}
+          <button type="button" class="tour-btn primary" data-tour="${last ? "finish" : "next"}">${last ? (nl ? "Begin met verkennen" : "Start exploring") : `${t("next")} ›`}</button>
         </div>
       </div>`;
 
@@ -244,6 +260,8 @@ export function initTour({ app, help } = {}) {
   function maybeAutoStart() {
     if (!seenBefore() && !hasDeepLink()) start();
   }
+
+  onLangChange(() => { if (active) show(step); });
 
   return {
     start,

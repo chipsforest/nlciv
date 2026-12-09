@@ -6,7 +6,13 @@ const DEBOUNCE_MS = 350;
 
 export function parseHash(hash) {
   const p = new URLSearchParams(String(hash || "").replace(/^#/, ""));
-  const out = { lens: p.get("lens") || null, city: p.get("city") || null, state: p.get("state") || null, at: null };
+  const out = {
+    lens: p.get("lens") || null,
+    city: p.get("city") || null,
+    state: p.get("state") || null,
+    village: p.get("village") || null,
+    at: null,
+  };
   const at = (p.get("at") || "").split(",").map(Number);
   if (at.length === 3 && at.every(Number.isFinite)) out.at = at;
   return out;
@@ -17,11 +23,12 @@ export function formatHash(o) {
   if (o.lens) parts.push(`lens=${encodeURIComponent(o.lens)}`);
   if (o.city) parts.push(`city=${encodeURIComponent(o.city)}`);
   if (o.state) parts.push(`state=${encodeURIComponent(o.state)}`);
+  if (o.village) parts.push(`village=${encodeURIComponent(o.village)}`);
   if (o.at) parts.push(`at=${Math.round(o.at[0])},${Math.round(o.at[1])},${(+o.at[2]).toFixed(2).replace(/\.?0+$/, "") || "0"}`);
   return parts.length ? "#" + parts.join("&") : "";
 }
 
-const sig = (o) => `${o.lens || ""}|${o.city || ""}|${o.state || ""}`;
+const sig = (o) => `${o.lens || ""}|${o.city || ""}|${o.state || ""}|${o.village || ""}`;
 
 /**
  * opts: {read() → {lens, city, state, at}, apply(parsed, {initial}), busy() → true while the camera is animating}

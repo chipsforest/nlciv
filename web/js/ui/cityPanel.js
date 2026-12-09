@@ -2,6 +2,7 @@ import { css } from "../color.js";
 import { esc } from "../format.js";
 import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel, hidePanel } from "./infoPanel.js";
+import { t, isNl } from "./i18n.js";
 
 /**
  * ctx: {w, nation, onClose, onPedia, onState(stateIndex)}
@@ -30,12 +31,11 @@ export function openCityPanel(city, ctx) {
     sub: `${esc(city.full || "")}${states ? `<div class="chips">${states}</div>` : ""}`,
     headExtra: popLine(city, growth),
     sections: [
-      { title: "Yields", html: `<div class="yield-grid">${yieldGrid(nation, city.yields)}</div>` },
-      { title: "Amenities &amp; Housing", html: amenities(city, n) + gdpRow(city) },
-      { title: "Districts · where people work", html: industries(city, nation) },
+      { title: t("yieldsCityTitle").split(" · ")[0], html: `<div class="yield-grid">${yieldGrid(nation, city.yields)}</div>` },
+      { title: t("amenitiesTitle"), html: amenities(city, n) + gdpRow(city) },
+      { title: t("industriesTitle"), html: industries(city, nation) },
     ],
-    foot: `Source: ${esc(nation.vintage)} (tables C24030, B19025, B19013, B25064, B25077, B23025)${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.
-      Green ×N = this industry's share of jobs is N× the national share.`,
+    foot: `${isNl() ? "Bron" : "Source"}: ${esc(nation.vintage)}${nation.gdp_vintage ? `; ${isNl() ? "BBP" : "GDP"}: ${esc(nation.gdp_vintage)}` : ""}.`,
     onClose: ctx.onClose,
     onPedia: ctx.onPedia,
     wire(panel) {

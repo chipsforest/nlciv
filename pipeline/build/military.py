@@ -515,8 +515,153 @@ def cities_block(loc: Locator, inst: list[dict], rngs: list[dict], acs: dict) ->
 # --- build --------------------------------------------------------------------------------
 
 
+NL_COMPONENTS = [
+    {"id": "army", "name": "Royal Netherlands Army (Koninklijke Landmacht)", "codes": ["kl"]},
+    {"id": "navy", "name": "Royal Netherlands Navy (Koninklijke Marine)", "codes": ["km"]},
+    {"id": "air_force", "name": "Royal Netherlands Air Force (Koninklijke Luchtmacht)", "codes": ["klu"]},
+    {"id": "marines", "name": "Netherlands Marine Corps (Korps Mariniers)", "codes": ["marns"]},
+    {"id": "other", "name": "Joint Defence Support (DOSCO / Commando)", "codes": ["def"]},
+]
+
+# Active Royal Netherlands Navy, Army, Air Force and Marine installations (lon, lat in WGS84).
+NL_INSTALLATIONS = [
+    ("Nieuwe Haven Den Helder", "navy", "major", False, 3.2, 4.777, 52.958, "GM0400", "Marinehaven Den Helder"),
+    ("Maritiem Vliegkamp De Kooy", "navy", "base", False, 2.5, 4.781, 52.923, "GM0400", None),
+    ("Van Braam Houckgeestkazerne (Doorn)", "marines", "base", False, 1.2, 5.344, 52.043, "GM1581", None),
+    ("Vliegbasis Volkel", "air_force", "major", False, 11.4, 5.706, 51.656, "GM1991", None),
+    ("Vliegbasis Leeuwarden", "air_force", "major", False, 6.8, 5.760, 53.228, "GM0080", None),
+    ("Vliegbasis Eindhoven", "air_force", "major", True, 7.2, 5.374, 51.450, "GM0772", None),
+    ("Vliegbasis Gilze-Rijen", "air_force", "base", False, 5.4, 4.933, 51.567, "GM0784", None),
+    ("Vliegbasis Woensdrecht", "air_force", "base", False, 4.9, 4.342, 51.449, "GM0873", None),
+    ("Vliegbasis Deelen", "air_force", "base", False, 4.5, 5.873, 52.060, "GM0202", None),
+    ("AOS Nieuw Milligen", "air_force", "site", False, 1.8, 5.752, 52.226, "GM0200", None),
+    ("Kasteel van Breda (KMA)", "army", "base", False, 0.5, 4.770, 51.590, "GM0758", None),
+    ("Johannes Postkazerne (Havelte)", "army", "major", False, 22.0, 6.204, 52.785, "GM1701", None),
+    ("Willem Lodewijk van Nassaukazerne (Marnewaard)", "army", "major", False, 28.0, 6.265, 53.376, "GM1966", None),
+    ("De Ruyter van Steveninckkazerne (Oirschot)", "army", "major", False, 15.0, 5.320, 51.484, "GM0823", None),
+    ("Luitenant-kolonel Tonnetkazerne ('t Harde)", "army", "major", False, 55.0, 5.902, 52.405, "GM0269", None),
+    ("Kromhout Kazerne (Utrecht)", "other", "base", True, 0.4, 5.158, 52.083, "GM0344", None),
+]
+
+NL_RANGES = [
+    ("Artillerie Schietkamp 't Harde", "army", 55.0, 5.930, 52.398, "GE", "Luitenant-kolonel Tonnetkazerne ('t Harde)"),
+    ("Oefenterrein Marnewaard", "army", 28.0, 6.265, 53.376, "GR", "Willem Lodewijk van Nassaukazerne (Marnewaard)"),
+    ("Oefenterrein De Vliehors", "air_force", 19.0, 4.930, 53.255, "FR", "Vliegbasis Leeuwarden"),
+    ("Oefenterrein Oirschotse Heide", "army", 15.0, 5.320, 51.484, "NB", "De Ruyter van Steveninckkazerne (Oirschot)"),
+    ("Oefenterrein Havelterberg", "army", 22.0, 6.204, 52.785, "DR", "Johannes Postkazerne (Havelte)"),
+]
+
+
+def _build_nl(world: dict) -> None:
+    """Build military.json for the Netherlands map using PDOK boundaries and curated Defensie sites."""
+    proj = MapProjection(**world["projection"])
+    grid = HexGrid(**world["grid"])
+    owner = world["owner"]
+    bounds = load_interim("pdok_boundaries")
+    abbr_of = {s["fips"]: s["abbr"] for s in bounds["provinces"]}
+    abbrs = [abbr_of.get(f) for f in world["states"]]
+    muni_state = {m["geoid"]: m["state_abbr"] for m in bounds["municipalities"]}
+    county_set = set(world["counties"])
+    city_ids = {c["id"] for c in json.loads((WEB_DATA / "cities.json").read_text())}
+
+    def nearest_land_cell(x: float, y: float, rings: int = 8) -> int:
+        cell = grid.cell_at(x, y)
+        if cell >= 0 and owner[cell] >= 0:
+            return cell
+        if cell >= 0:
+            seen, frontier = {cell}, [cell]
+            for _ in range(rings):
+                ring = [n for c in frontier for n in grid.neighbours(c) if n not in seen]
+                seen.update(ring)
+                land = [n for n in ring if owner[n] >= 0]
+                if land:
+                    return min(land, key=lambda n: _d2(grid.center(*grid.col_row(n)), (x, y)))
+                frontier = ring
+        return -1
+
+    inst: list[dict] = []
+    id_by_name: dict[str, str] = {}
+    for name, comp, tier, joint, area_km2, lon, lat, gm, alias in NL_INSTALLATIONS:
+        x, y = proj(lon, lat)
+        cell = nearest_land_cell(x, y)
+        if cell < 0:
+            continue
+        x, y = round(x, 1), round(y, 1)
+        if grid.cell_at(x, y) != cell:
+            x, y = (round(v, 1) for v in grid.center(*grid.col_row(cell)))
+        county = gm if gm in county_set else (world["counties"][world["county"][cell]] if world["county"][cell] >= 0 else None)
+        state = muni_state.get(county) or abbrs[owner[cell]]
+        iid = f"{slug(name)[:40].rstrip('-')}-{comp}"
+        rec = {
+            "id": iid,
+            "name": name,
+            "component": comp,
+            "joint": joint,
+            "status": "act",
+            "tier": tier,
+            "curated": True,
+            "area_km2": area_km2,
+            "cells": None,
+            "x": x,
+            "y": y,
+            "cell": cell,
+            "county": county,
+            "cbsa": county if county in city_ids else None,
+            "state": state,
+        }
+        inst.append(rec)
+        id_by_name[name] = iid
+
+    rngs: list[dict] = []
+    for name, comp, area_km2, lon, lat, st_abbr, inst_name in NL_RANGES:
+        x, y = proj(lon, lat)
+        cell = nearest_land_cell(x, y)
+        if cell < 0:
+            continue
+        cells = [cell]
+        for n in grid.neighbours(cell):
+            if owner[n] >= 0 and n != cell and len(cells) < 2 and area_km2 >= 25.0:
+                cells.append(n)
+        rngs.append({
+            "id": f"{slug(name)[:40].rstrip('-')}-rng",
+            "name": name,
+            "component": comp,
+            "area_km2": area_km2,
+            "cells": sorted(set(cells)),
+            "state": st_abbr,
+            "hex_state": abbrs[owner[cell]],
+            "installation": id_by_name.get(inst_name),
+        })
+
+    doc = {
+        "version": 1,
+        "vintage": {"installations": "Netherlands Ministry of Defence (Defensie) · major bases & ranges"},
+        "sources": ["pdok_boundaries"],
+        "rule": "Active Royal Netherlands Navy, Army, Air Force and Marine Corps installations plotted across the Dutch grid.",
+        "rules": {
+            "tier": "Sized by operational role: flagship wing/fleet/brigade hubs as major; regional bases and depots as base/site.",
+            "ranges": "Principal military training grounds and firing ranges drawn on covered hexes.",
+            "encampment": "Omitted because CBS publishes no municipal armed-forces headcount table.",
+            "installations": "Curated active Dutch Ministry of Defence bases anchored to PDOK municipal coordinates.",
+        },
+        "flagships": [r["name"] for r in inst if r["tier"] == "major"],
+        "caveats": "Netherlands Ministry of Defence (Defensie) active bases and training ranges; CBS does not publish municipal troop counts.",
+        "components": NL_COMPONENTS,
+        "installations": inst,
+        "ranges": rngs,
+        "states": {},
+        "cities": {},
+    }
+    write_web("military.json", doc)
+    tiers = Counter(i["tier"] for i in inst)
+    print(f"    NL military: {len(inst)} installations ({dict(tiers)}), {len(rngs)} ranges")
+
+
 def build() -> None:
     world = load_interim("_world")
+    if any(str(f).startswith("PV") for f in world.get("states") or []):
+        _build_nl(world)
+        return
     loc = Locator(world)
     mirta_p = load_interim_payload("mirta")
     mirta = mirta_p["data"]

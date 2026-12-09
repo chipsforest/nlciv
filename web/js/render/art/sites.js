@@ -1486,6 +1486,95 @@ function paintRacetrack(g, upx) {
   g.fillRect(-0.21, -0.07, 0.07, 0.07);
 }
 
+function paintSpace(g, upx) {
+  // ESA ESTEC: sleek white-silver cleanroom pavilion + tilted parabolic dish antenna + European orbit accent
+  g.beginPath(); g.ellipse(0, 0.24, 0.92, 0.28, 0, 0, TAU);
+  fillInk(g, upx, "#c9be8f", 0.9); // coastal dune sand plinth
+  // White aerospace cleanroom hall (right)
+  poly(g, [-0.04, 0.24, -0.04, -0.22, 0.74, -0.22, 0.74, 0.24]);
+  fillInk(g, upx, "#eef2f8", 0.95);
+  g.fillStyle = "#2b6eb2"; // ESA blue fascia band
+  g.fillRect(-0.04, -0.22, 0.78, 0.11);
+  g.fillStyle = "#5f9fd6";
+  for (let k = 0; k < 4; k++) g.fillRect(0.06 + k * 0.17, -0.04, 0.1, 0.14);
+  // Dish pedestal (left)
+  poly(g, [-0.58, 0.26, -0.44, -0.16, -0.32, -0.16, -0.22, 0.26]);
+  fillInk(g, upx, "#929dab", 0.95);
+  // Tilted parabolic dish
+  g.save();
+  g.translate(-0.4, -0.46);
+  g.rotate(-0.55);
+  g.beginPath();
+  g.arc(0, 0, 0.44, Math.PI * 0.12, Math.PI * 0.88);
+  g.quadraticCurveTo(0, -0.12, 0.44 * Math.cos(Math.PI * 0.12), 0.44 * Math.sin(Math.PI * 0.12));
+  fillInk(g, upx, "#f6f8fc", 1.0);
+  // Feed horn mast
+  g.strokeStyle = "#1c2633";
+  g.lineWidth = Math.max(1.2 / upx, 0.045);
+  g.beginPath();
+  g.moveTo(0, 0.22); g.lineTo(0, -0.22);
+  g.stroke();
+  g.beginPath(); g.arc(0, -0.24, 0.06, 0, TAU);
+  g.fillStyle = "#e6a825"; g.fill();
+  g.restore();
+}
+
+function paintDolmen(g, upx) {
+  // Hunebedden: purple-green Hondsrug heather mound + grey-brown granite support orthostats + massive glacial capstone
+  g.beginPath(); g.ellipse(0, 0.22, 0.94, 0.3, 0, 0, TAU);
+  fillInk(g, upx, "#6f8d4e", 0.9);
+  g.fillStyle = "#8a5a8c"; // blooming heather accents
+  for (const [hx, hy] of [[-0.64, 0.26], [-0.42, 0.32], [0.46, 0.3], [0.68, 0.24]]) {
+    g.beginPath(); g.ellipse(hx, hy, 0.12, 0.05, 0, 0, TAU); g.fill();
+  }
+  // Dark burial passage shadow behind upright stones
+  g.fillStyle = "#2b2520";
+  g.fillRect(-0.6, -0.18, 1.2, 0.42);
+  // Three massive erratic upright orthostat boulders
+  for (const [bx, rx] of [[-0.56, 0.19], [-0.02, 0.2], [0.54, 0.19]]) {
+    g.beginPath(); g.ellipse(bx, 0.04, rx, 0.24, 0, 0, TAU);
+    fillInk(g, upx, "#8c8882", 1.0);
+  }
+  // Massive weathered capstone resting horizontally on top
+  g.beginPath();
+  g.moveTo(-0.82, -0.12);
+  g.bezierCurveTo(-0.84, -0.44, -0.2, -0.5, 0.08, -0.48);
+  g.bezierCurveTo(0.45, -0.46, 0.84, -0.36, 0.8, -0.12);
+  g.quadraticCurveTo(0, -0.02, -0.82, -0.12);
+  g.closePath();
+  fillInk(g, upx, "#a7a29a", 1.15);
+  // Moss patch on capstone
+  g.beginPath(); g.ellipse(-0.22, -0.36, 0.22, 0.06, -0.1, 0, TAU);
+  g.fillStyle = "#5c7e3b"; g.fill();
+}
+
+function paintCastle(g, upx) {
+  // Kasteel De Haar: blue moat reflection + brick gothic manor + tall central donjon + conical slate roofs & red shutters
+  g.beginPath(); g.ellipse(0, 0.26, 0.96, 0.28, 0, 0, TAU);
+  fillInk(g, upx, "#3b84b8", 0.9); // castle moat
+  // Courtyard wings
+  poly(g, [-0.72, 0.22, -0.72, -0.18, 0.72, -0.18, 0.72, 0.22]);
+  fillInk(g, upx, "#9e4032", 1.0);
+  // Tall stepped central keep
+  poly(g, [-0.26, 0.22, -0.26, -0.52, 0.26, -0.52, 0.26, 0.22]);
+  fillInk(g, upx, "#b04838", 1.05);
+  // Flanking round corner turrets + central spire
+  for (const [tx, ty, w, top] of [[-0.76, -0.2, 0.24, -0.56], [0.52, -0.2, 0.24, -0.56], [-0.14, -0.52, 0.28, -0.96]]) {
+    g.beginPath(); g.rect(tx, ty - 0.14, w, Math.abs(0.22 - (ty - 0.14)));
+    fillInk(g, upx, "#9e4032", 0.95);
+    poly(g, [tx - 0.04, ty - 0.12, tx + w / 2, top, tx + w + 0.04, ty - 0.12]);
+    fillInk(g, upx, "#3c4654", 1.0); // dark slate conical turret cap
+  }
+  // Signature red-and-white diagonal shutters
+  g.fillStyle = "#f4f1ea";
+  for (const sx of [-0.52, 0.42]) g.fillRect(sx, -0.08, 0.1, 0.16);
+  g.fillStyle = "#c93228";
+  for (const sx of [-0.55, 0.39]) g.fillRect(sx, -0.08, 0.035, 0.16);
+  // Arched drawbridge gate
+  g.beginPath(); g.moveTo(-0.09, 0.22); g.lineTo(-0.09, 0.02); g.arc(0, 0.02, 0.09, Math.PI, 0); g.lineTo(0.09, 0.22); g.closePath();
+  g.fillStyle = "#483220"; g.fill();
+}
+
 const MOTIF_PAINT = {
   peak: paintPeak,
   canyon: paintCanyon, forest: paintForest, desert: paintDesert, geyser: paintGeyser, coast: paintCoast, bridge: paintBridge,
@@ -1501,6 +1590,7 @@ const MOTIF_PAINT = {
   spike: paintSpike,
   chipfab: paintChipFab, tulips: paintTulips, windmill: paintWindmill, barrier: paintBarrier, palace: paintPalace,
   zaans: paintZaans, giethoorn: paintGiethoorn, racetrack: paintRacetrack,
+  space: paintSpace, dolmen: paintDolmen, castle: paintCastle,
 };
 
 // --- plaques --------------------------------------------------------------------------------------------------------

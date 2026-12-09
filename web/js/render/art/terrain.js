@@ -454,19 +454,30 @@ const FIELD_ALPHA = { far: 0.6, mid: 0.9, near: 1, close: 1 };
 
 /** Bollenstreek municipalities (Lisse, Hillegom, Teylingen, Noordwijk): painted with colorful striped tulip rows. */
 const BOLLENSTREEK_GEOIDS = new Set(["GM0553", "GM0534", "GM1525", "GM0575"]);
+/** Het Westland & Oostland horticultural glasshouse municipalities (Westland, Lansingerland): painted with glazen kassen. */
+const WESTLAND_GEOIDS = new Set(["GM1783", "GM1621"]);
 const tulipCellCache = new WeakMap();
-function isTulipCell(w, i, Rpx) {
+const glassCellCache = new WeakMap();
+function inCountySet(w, i, geoids, cache) {
   if (w.water[i] || w.raw.owner[i] < 0) return false;
-  let set = tulipCellCache.get(w);
+  let set = cache.get(w);
   if (!set) {
     const counties = w.raw.counties || [];
     set = new Set();
     for (let idx = 0; idx < counties.length; idx++) {
-      if (BOLLENSTREEK_GEOIDS.has(counties[idx]?.geoid)) set.add(idx);
+      if (geoids.has(counties[idx]?.geoid)) set.add(idx);
     }
-    tulipCellCache.set(w, set);
+    cache.set(w, set);
   }
-  if (!set.has(w.raw.county[i])) return false;
+  return set.has(w.raw.county[i]);
+}
+function isTulipCell(w, i, Rpx) {
+  if (!inCountySet(w, i, BOLLENSTREEK_GEOIDS, tulipCellCache)) return false;
+  const city = w.cityByCell.get(i);
+  return !city || cityIsDot(city, Rpx);
+}
+function isGlasshouseCell(w, i, Rpx) {
+  if (!inCountySet(w, i, WESTLAND_GEOIDS, glassCellCache)) return false;
   const city = w.cityByCell.get(i);
   return !city || cityIsDot(city, Rpx);
 }
@@ -499,17 +510,19 @@ function fieldRegion(w, i) {
 function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
   const groups = new Map();
   const tulipGroups = new Map();
+  const glassGroups = new Map();
   for (const i of cells) {
     const tulip = isTulipCell(w, i, Rpx);
-    if (!tulip && !isFieldCell(w, i, Rpx)) continue;
+    const glass = !tulip && isGlasshouseCell(w, i, Rpx);
+    if (!tulip && !glass && !isFieldCell(w, i, Rpx)) continue;
     const reg = fieldRegion(w, i);
     const key = reg.key + (w.raw.owner[i] === FOREIGN ? "|f" : "");
-    const tgt = tulip ? tulipGroups : groups;
+    const tgt = tulip ? tulipGroups : glass ? glassGroups : groups;
     let gr = tgt.get(key);
     if (!gr) tgt.set(key, (gr = { reg, foreign: key.endsWith("|f"), cells: [] }));
     gr.cells.push(i);
   }
-  if (!groups.size && !tulipGroups.size) return;
+  if (!groups.size && !tulipGroups.size && !glassGroups.size) return;
   // Pattern pixels per km: the power-of-two bucket of the zoom, capped so the tile canvas stays small.
   const kk = w.grid.R / FIELD_REF_R, TK = FIELD_T * kk; // tile size in km
   let sb = 2 ** Math.round(Math.log2(s));
@@ -537,6 +550,18 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
       tpat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
       ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
       ctx.fillStyle = tpat;
+      ctx.fill(hexRunsPath(w.grid, list));
+    }
+  }
+  if (glassGroups.size) {
+    const gpat = makePattern(ctx, `terrain-glass@${base}@${kk}`, TK * sb, dpr, bakedAlpha(base, (g, size) => {
+      g.scale(size / FIELD_T, size / FIELD_T);
+      paintGreenhouseTile(g, dpx * kk);
+    }));
+    for (const { reg, foreign, cells: list } of glassGroups.values()) {
+      gpat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
+      ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
+      ctx.fillStyle = gpat;
       ctx.fill(hexRunsPath(w.grid, list));
     }
   }
@@ -579,6 +604,50 @@ function paintTulipTile(g, dpx) {
       }
       g.strokeStyle = "rgba(60, 48, 22, 0.35)";
       g.lineWidth = Math.max(px, 0.2);
+      g.strokeRect(fx, fy, fw, fh);
+      y += rh;
+    }
+    x += cw;
+  }
+}
+
+/** Seamless tile of gleaming Westland horticultural glasshouses (glazen kassen) with ridge skylights & warm growlight panes. */
+function paintGreenhouseTile(g, dpx) {
+  const r = rng(8317);
+  const T = FIELD_T, px = 1 / dpx;
+  g.fillStyle = "#5f7454"; // damp canal paths and service yards between glass blocks
+  g.fillRect(0, 0, T, T);
+  const lane = Math.max(0.5, px * 1.1);
+  for (let x = 0; x < T; ) {
+    let cw = 20 + r() * 18;
+    if (T - x - cw < 12) cw = T - x;
+    for (let y = 0; y < T; ) {
+      let rh = 16 + r() * 20;
+      if (T - y - rh < 10) rh = T - y;
+      const fx = x + lane / 2, fy = y + lane / 2, fw = cw - lane, fh = rh - lane;
+      // Glass roof complex base
+      g.fillStyle = r() < 0.22 ? "#94d4da" : r() < 0.55 ? "#a9dfe3" : "#bddfe8";
+      g.fillRect(fx, fy, fw, fh);
+      // Warm amber-gold growlight glow inside a couple of active winter-tomato bays
+      if (r() < 0.25) {
+        g.fillStyle = "rgba(246, 204, 112, 0.38)";
+        g.fillRect(fx + 1, fy + 1, fw - 2, fh - 2);
+      }
+      // Parallel Venlo sawtooth greenhouse roof bays with crisp specular highlight strips
+      const bays = Math.max(2, Math.min(6, Math.round(fw / 5.5)));
+      const bw = fw / bays;
+      for (let b = 0; b < bays; b++) {
+        const bx = fx + b * bw;
+        g.fillStyle = "rgba(242, 252, 255, 0.55)";
+        g.fillRect(bx + 0.3, fy + 0.4, bw * 0.44, fh - 0.8);
+        g.strokeStyle = "rgba(70, 108, 124, 0.5)";
+        g.lineWidth = Math.max(px * 0.65, 0.22);
+        g.beginPath();
+        g.moveTo(bx, fy); g.lineTo(bx, fy + fh);
+        g.stroke();
+      }
+      g.strokeStyle = "#486a7a";
+      g.lineWidth = Math.max(px * 0.85, 0.26);
       g.strokeRect(fx, fy, fw, fh);
       y += rh;
     }

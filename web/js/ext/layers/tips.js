@@ -58,7 +58,7 @@ export const tips = {
       `${esc(name)}${f.joint ? " · joint base" : ""} · ${esc(tier)}${esc(status)}`,
     ];
     if (f.area_km2 != null) lines.push(`Boundary ${int(f.area_km2)} km²`);
-    lines.push(muted("DoD MIRTA. Sized by boundary area: no per-base headcount is published."));
+    lines.push(muted("Netherlands Ministry of Defence (Defensie) active installation."));
     return lines.join("<br>");
   },
   range(r, m) {
@@ -66,7 +66,7 @@ export const tips = {
     return [
       `<b>${esc(r.name)}</b> ${muted(esc(r.state || ""))}`,
       `Restricted ground · ${esc(comp?.name || "")} · ${int(r.area_km2)} km²`,
-      muted("One of the 30 largest DoD boundaries (MIRTA), drawn on the hexes it covers."),
+      muted("Principal Defensie training range drawn on covered hexes."),
     ].join("<br>");
   },
   wonder(x, m) {
