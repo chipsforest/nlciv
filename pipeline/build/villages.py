@@ -33,6 +33,57 @@ def _name_pattern(name: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![a-z0-9]){re.escape(name.lower())}(?![a-z0-9])")
 
 
+def allocate_wpl_stats(
+    wpls: list[dict],
+    wijken: list[dict],
+    wijk_pop: dict[str, int],
+    lat_ref: float,
+    primary_core: str | None = None,
+) -> tuple[dict[str, int], dict[str, tuple[float, float]]]:
+    """Allocate CBS wijk populations and compute matched-wijk land centroids per woonplaats."""
+    totals: dict[str, int] = {w["name"]: 0 for w in wpls}
+    pts: dict[str, list[tuple[int, float, float]]] = {w["name"]: [] for w in wpls}
+    if not wpls or not wijken or not wijk_pop:
+        return totals, {}
+
+    patterns = [(w["name"], _name_pattern(w["name"])) for w in wpls]
+    cos_lat = math.cos(math.radians(lat_ref))
+    single_wpl = len(wpls) == 1
+
+    for wk in wijken:
+        pop = int(wijk_pop.get(wk["code"], 0) or 0)
+        if pop <= 0:
+            continue
+        wname = wk["name"].lower()
+        matches = [name for name, pat in patterns if pat.search(wname)]
+        explicit = False
+        if len(matches) == 1:
+            tgt = matches[0]
+            explicit = True
+        elif matches:
+            # More specific (longer) woonplaats name wins when two overlap, e.g. "Koog aan de Zaan".
+            tgt = max(matches, key=len)
+            explicit = True
+        elif primary_core and primary_core in totals:
+            tgt = primary_core
+        else:
+            lo, la = wk["lon"], wk["lat"]
+            tgt = min(wpls, key=lambda w: ((w["lon"] - lo) * cos_lat) ** 2 + (w["lat"] - la) ** 2)["name"]
+            explicit = single_wpl
+        totals[tgt] += pop
+        if explicit:
+            pts[tgt].append((pop, wk["lon"], wk["lat"]))
+
+    centroids: dict[str, tuple[float, float]] = {}
+    for name, lst in pts.items():
+        if not lst:
+            continue
+        tot = sum(p for p, _, _ in lst)
+        if tot > 0:
+            centroids[name] = (sum(p * lo for p, lo, _ in lst) / tot, sum(p * la for p, _, la in lst) / tot)
+    return totals, centroids
+
+
 def estimate_wpl_populations(
     wpls: list[dict],
     wijken: list[dict],
@@ -41,31 +92,38 @@ def estimate_wpl_populations(
     primary_core: str | None = None,
 ) -> dict[str, int]:
     """Allocate CBS wijk populations to a municipality's woonplaatsen without leaking city core districts."""
-    totals: dict[str, int] = {w["name"]: 0 for w in wpls}
-    if not wpls or not wijken or not wijk_pop:
-        return totals
+    return allocate_wpl_stats(wpls, wijken, wijk_pop, lat_ref, primary_core=primary_core)[0]
 
-    patterns = [(w["name"], _name_pattern(w["name"])) for w in wpls]
-    cos_lat = math.cos(math.radians(lat_ref))
 
-    for wk in wijken:
-        pop = int(wijk_pop.get(wk["code"], 0) or 0)
-        if pop <= 0:
-            continue
-        wname = wk["name"].lower()
-        matches = [name for name, pat in patterns if pat.search(wname)]
-        if len(matches) == 1:
-            tgt = matches[0]
-        elif matches:
-            # More specific (longer) woonplaats name wins when two overlap, e.g. "Koog aan de Zaan".
-            tgt = max(matches, key=len)
-        elif primary_core and primary_core in totals:
-            tgt = primary_core
-        else:
-            lo, la = wk["lon"], wk["lat"]
-            tgt = min(wpls, key=lambda w: ((w["lon"] - lo) * cos_lat) ** 2 + (w["lat"] - la) ** 2)["name"]
-        totals[tgt] += pop
-    return totals
+def _nearest_muni_land(
+    grid: HexGrid, owner: list[int], county: list[int], start: int, x: float, y: float, state: int, muni_idx: int, max_rings: int = 4
+) -> int:
+    """Snap an offshore point to the nearest land hex, preferring its own municipality first."""
+    land = nearest_land(grid, owner, max(start, 0), x, y, state, max_rings=max_rings)
+    if land >= 0 and county[land] == muni_idx:
+        return land
+    # Check neighbours within 3 rings if any belongs to the exact municipality
+    seen = {max(start, 0)}
+    frontier = [max(start, 0)]
+    for _ in range(max_rings):
+        nxt = [n for c in frontier for n in grid.neighbours(c) if n not in seen]
+        seen.update(nxt)
+        hits = [n for n in nxt if owner[n] >= 0 and county[n] == muni_idx]
+        if hits:
+            return min(hits, key=lambda n: math.hypot(grid.center(*grid.col_row(n))[0] - x, grid.center(*grid.col_row(n))[1] - y))
+        frontier = nxt
+    return land
+
+
+def _pull_onto_land(grid: HexGrid, x: float, y: float, land_cell: int) -> tuple[float, float]:
+    """Ensure a snapped village's plotted (x, y) sits inside its assigned land hex rather than out in sea."""
+    cx, cy = grid.center(*grid.col_row(land_cell))
+    for t in (0.65, 0.85, 1.0):
+        px = x + (cx - x) * t
+        py = y + (cy - y) * t
+        if grid.cell_at(px, py) == land_cell:
+            return px, py
+    return cx, cy
 
 
 def build() -> None:
@@ -76,7 +134,7 @@ def build() -> None:
 
     proj = MapProjection(**world["projection"])
     grid = HexGrid(**world["grid"])
-    owner = world["owner"]
+    owner, county = world["owner"], world["county"]
     state_index = {fips: i for i, fips in enumerate(world["states"])}
     muni_index = {g: i for i, g in enumerate(world["counties"])}
     munis = {m["geoid"]: m for m in bounds["municipalities"] if m["geoid"] in muni_index}
@@ -96,6 +154,7 @@ def build() -> None:
         state_idx = state_index.get(m["state_fips"], -1)
         if state_idx < 0:
             continue
+        m_idx = muni_index[geoid]
         wijken = wijken_by_gm.get(geoid) or []
         is_city = geoid in city_ids
 
@@ -107,7 +166,7 @@ def build() -> None:
             if primary_core is None and len(wpls) == 1:
                 primary_core = wpls[0]["name"]
 
-        pops = estimate_wpl_populations(wpls, wijken, wijk_pop, m["lat"], primary_core=primary_core)
+        pops, wijk_cents = allocate_wpl_stats(wpls, wijken, wijk_pop, m["lat"], primary_core=primary_core)
         muni_name = display_name(m["name"])
 
         for w in wpls:
@@ -116,11 +175,19 @@ def build() -> None:
                 continue
             x, y = proj(w["lon"], w["lat"])
             cell = grid.cell_at(x, y)
+            # Replace offshore/water-skewed BAG woonplaats centroids (e.g. Medemblik, Urk, Wadden) with land wijk centroids.
+            wc = wijk_cents.get(w["name"])
+            if (cell < 0 or owner[cell] < 0) and wc is not None:
+                wx, wy = proj(*wc)
+                wcell = grid.cell_at(wx, wy)
+                if wcell >= 0 and owner[wcell] >= 0:
+                    x, y, cell = wx, wy, wcell
             if cell < 0 or owner[cell] < 0:
-                land = nearest_land(grid, owner, max(cell, 0), x, y, state_idx, max_rings=3)
+                land = _nearest_muni_land(grid, owner, county, max(cell, 0), x, y, state_idx, m_idx, max_rings=4)
                 if land >= 0:
                     cell = land
-            if cell < 0:
+                    x, y = _pull_onto_land(grid, x, y, cell)
+            if cell < 0 or owner[cell] < 0:
                 continue
             villages.append(
                 {

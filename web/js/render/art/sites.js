@@ -479,7 +479,7 @@ export const WONDER_KINDS = {
 export const WONDER_MOTIFS = {
   natural: ["peak", "canyon", "forest", "desert", "geyser", "coast", "bridge", "dam", "arch", "obelisk"],
   university: ["hall", "redhall", "spire"],
-  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace", "zaans", "giethoorn"],
+  landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial", "chipfab", "tulips", "windmill", "barrier", "palace", "zaans", "giethoorn", "racetrack"],
 };
 export const MOTIF_LABELS = {
   peak: "Snow peak", canyon: "Canyon", forest: "Forest", desert: "Desert", geyser: "Hot springs & geysers", coast: "Coast & lighthouse",
@@ -488,7 +488,7 @@ export const MOTIF_LABELS = {
   ballpark: "Ballpark", brickhall: "Brick hall", rotunda: "Rotunda", carved: "Carved mountain", quarter: "Old quarter",
   flight: "First flight", spike: "Golden spike", memorial: "Memorial arch",
   chipfab: "EUV lithography fab", tulips: "Tulip gardens", windmill: "Polder windmills", barrier: "Storm surge barrier", palace: "Peace Palace",
-  zaans: "Zaanse Schans timber mills", giethoorn: "Giethoorn canal village",
+  zaans: "Zaanse Schans timber mills", giethoorn: "Giethoorn canal village", racetrack: "Formula 1 circuit",
 };
 const FALLBACK = { natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"] };
 
@@ -1441,6 +1441,51 @@ function paintGiethoorn(g, upx) {
   g.fillStyle = "#5c3b1e"; g.fill();
 }
 
+function paintRacetrack(g, upx) {
+  // Coastal dune sand plinth + curved banked asphalt circuit + F1 red-white curbing + start/finish gantry & grandstand
+  g.beginPath(); g.ellipse(0, 0.24, 0.94, 0.28, 0, 0, TAU);
+  fillInk(g, upx, "#cbb884", 0.9);
+  // Sweeping Zandvoort circuit loop
+  const track = () => {
+    g.beginPath();
+    g.moveTo(-0.62, 0.24);
+    g.bezierCurveTo(-0.84, 0.04, -0.52, -0.44, -0.1, -0.32);
+    g.bezierCurveTo(0.24, -0.22, 0.42, -0.56, 0.68, -0.28);
+    g.bezierCurveTo(0.86, -0.06, 0.64, 0.3, 0.2, 0.3);
+    g.closePath();
+  };
+  track();
+  g.strokeStyle = "#d9382e";
+  g.lineWidth = Math.max(4.5 / upx, 0.22);
+  g.stroke();
+  track();
+  g.setLineDash([0.1, 0.1]);
+  g.strokeStyle = "#f4f2eb";
+  g.lineWidth = Math.max(4.5 / upx, 0.22);
+  g.stroke();
+  g.setLineDash([]);
+  track();
+  g.strokeStyle = "#343942";
+  g.lineWidth = Math.max(3.0 / upx, 0.15);
+  g.stroke();
+  // Main pit grandstand (top-left)
+  poly(g, [-0.54, -0.32, -0.54, -0.62, 0.06, -0.62, 0.06, -0.32]);
+  fillInk(g, upx, "#e4dfd2", 0.95);
+  poly(g, [-0.58, -0.62, -0.48, -0.74, 0.12, -0.74, 0.06, -0.62]);
+  fillInk(g, upx, "#c8382e", 0.9);
+  // Checkered start/finish gantry over front straight
+  g.strokeStyle = "#22252c";
+  g.lineWidth = Math.max(1.2 / upx, 0.05);
+  g.beginPath();
+  g.moveTo(-0.24, 0.34); g.lineTo(-0.24, -0.02);
+  g.moveTo(-0.08, 0.14); g.lineTo(-0.08, -0.2);
+  g.stroke();
+  poly(g, [-0.26, -0.02, -0.06, -0.2, -0.06, -0.08, -0.26, 0.1]);
+  fillInk(g, upx, "#f4f2eb", 0.9);
+  g.fillStyle = "#1c1f26";
+  g.fillRect(-0.21, -0.07, 0.07, 0.07);
+}
+
 const MOTIF_PAINT = {
   peak: paintPeak,
   canyon: paintCanyon, forest: paintForest, desert: paintDesert, geyser: paintGeyser, coast: paintCoast, bridge: paintBridge,
@@ -1455,7 +1500,7 @@ const MOTIF_PAINT = {
   ballpark: paintBallpark, brickhall: paintBrickHall, carved: paintCarved, quarter: paintQuarter, flight: paintFlight,
   spike: paintSpike,
   chipfab: paintChipFab, tulips: paintTulips, windmill: paintWindmill, barrier: paintBarrier, palace: paintPalace,
-  zaans: paintZaans, giethoorn: paintGiethoorn,
+  zaans: paintZaans, giethoorn: paintGiethoorn, racetrack: paintRacetrack,
 };
 
 // --- plaques --------------------------------------------------------------------------------------------------------

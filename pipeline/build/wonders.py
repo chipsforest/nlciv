@@ -370,6 +370,17 @@ DUTCH_LANDMARKS = [
         "fact": "Home to the UN International Court of Justice and Permanent Court of Arbitration since 1913.",
         "unit_type": "Diplomacy",
     },
+    {
+        "id": "landmark-zandvoort",
+        "name": "Circuit Zandvoort",
+        "short": "Circuit Zandvoort",
+        "lon": 4.5409,
+        "lat": 52.3888,
+        "municipality": "GM0473",  # Zandvoort
+        "subtitle": "Dutch Grand Prix coastal dune circuit · Zandvoort",
+        "fact": "Historic Formula 1 track nestled in the North Sea dunes, famous for banked Hugenholtzbocht & Arie Luyendijkbocht corners.",
+        "unit_type": "Motorsport",
+    },
 ]
 
 

@@ -109,11 +109,22 @@ TRUNK_GROUPS = {
     "Nieuwe Waterweg": "Nieuwe Maas / Nieuwe Waterweg",
 }
 KEEP_CANALS = {"Amsterdam-Rijnkanaal"}
-# Randmeren border lakes separating Flevoland from the mainland (kept from TOP250NL 'meer, plas' polygons).
+# Randmeren border lakes & closed major trunk canal/estuary water polygons rendered as true water channels.
 RANDMEREN_LAKES = {
     "IJmeer", "Gooimeer", "Eemmeer", "Nijkerkernauw", "Nuldernauw",
     "Wolderwijd", "Veluwemeer", "Drontermeer", "Vossemeer", "Ketelmeer", "Zwarte Meer",
 }
+WATERWAY_LAKES = {"Het IJ", "Noordzeekanaal", "Nieuwe Maas", "Het Scheur", "Nieuwe Waterweg"}
+# Sea-mouth and IJmeer connector ribbons (map km polygons) so Het IJ/Noordzeekanaal and Rotterdam Port clearly meet the sea.
+WATERWAY_CONNECTORS = [
+    ("Het IJ sea reach", [(104.5, 143.6), (112.9, 146.4), (112.4, 147.6), (104.0, 144.8)]),
+    ("Het IJ east link", [(137.0, 155.3), (140.5, 156.1), (140.2, 157.3), (136.8, 156.4)]),
+    ("Nieuwe Waterweg sea reach", [(66.5, 195.4), (77.4, 199.3), (76.8, 200.7), (66.0, 196.8)]),
+]
+# Wadden island municipalities: Texel GM0448, Vlieland GM0096, Terschelling GM0093, Ameland GM0060, Schiermonnikoog GM0088.
+MARSDIEP_ISLAND = "GM0448"  # Texel must stay separated by sea from mainland Den Helder (Marsdiep strait)
+WADDEN_EXTEND_GEOID = {"GM0448", "GM0096"}
+WADDEN_MIN_SHARE = 0.25
 RIVER_RANKS = ((180.0, 2), (100.0, 3), (80.0, 4), (0.0, 5))  # (total km at least, rank); 1 is the widest
 NE_RIVER_MAX_RANK = 8
 SIMPLIFY_KM = 0.16 * HEX_RADIUS_KM
@@ -408,10 +419,10 @@ def build() -> None:
         kinds = kinds_of[i]
         for ox, oy in lattice:
             x, y = cx + ox, cy + oy
-            if lake_idx.locate(x, y) >= 0:
-                kinds.append("lake")
-            elif (s := prov_idx.locate(x, y)) >= 0:
+            if (s := prov_idx.locate(x, y)) >= 0:
                 kinds.append(s)
+            elif lake_idx.locate(x, y) >= 0:
+                kinds.append("lake")
             elif foreign_idx.locate(x, y) >= 0:
                 kinds.append(FOREIGN)
             else:
@@ -423,6 +434,39 @@ def build() -> None:
             water[i] = LAND
         else:
             water[i] = LAKE if kinds.count("lake") > kinds.count("sea") else OCEAN
+    # Rescue slim outer Wadden tips (northern Texel, Vlieland NE tip) and keep Marsdiep strait open between Den Helder & Texel.
+    extend_geoid_set = {m["geoid"] for m in munis} & WADDEN_EXTEND_GEOID
+    if extend_geoid_set:
+        muni_geoid_at = [m["geoid"] for m in munis]
+        for i in range(grid.size):
+            if water[i] != LAND and len([k for k in kinds_of[i] if not isinstance(k, str) and k >= 0]) >= WADDEN_MIN_SHARE * len(kinds_of[i]):
+                cx, cy = grid.center(*grid.col_row(i))
+                g_hit = muni_idx.locate(cx, cy)
+                # Try lattice hits if hex center itself falls on sand/water
+                if g_hit < 0:
+                    hits = [muni_idx.locate(cx + ox, cy + oy) for ox, oy in lattice]
+                    g_hit = next((h for h in hits if h >= 0), -1)
+                if g_hit >= 0 and muni_geoid_at[g_hit] in extend_geoid_set:
+                    nl = [k for k in kinds_of[i] if not isinstance(k, str) and k >= 0]
+                    owner[i] = majority(nl, nl[0])
+                    water[i] = LAND
+    texel_idx = next((idx for idx, m in enumerate(munis) if m["geoid"] == MARSDIEP_ISLAND), -1)
+    if texel_idx >= 0:
+        texel_cells = [
+            i for i in range(grid.size)
+            if owner[i] >= 0 and muni_idx.locate(*grid.center(*grid.col_row(i))) == texel_idx
+        ]
+        # Fallback: also include hexes where most municipal samples are Texel
+        texel_set = set(texel_cells)
+        for i in range(grid.size):
+            if owner[i] >= 0 and i not in texel_set:
+                cx, cy = grid.center(*grid.col_row(i))
+                if sum(1 for ox, oy in lattice if muni_idx.locate(cx + ox, cy + oy) == texel_idx) > len(lattice) * 0.15:
+                    texel_set.add(i)
+        for i in list(texel_set):
+            if any(owner[nb] >= 0 and nb not in texel_set for nb in grid.neighbours(i)):
+                owner[i] = WATER
+                water[i] = OCEAN
     print(f"    {sum(1 for o in owner if o >= 0)} Dutch and {sum(1 for o in owner if o == FOREIGN)} foreign land hexes")
 
     # Municipalities and the area-weighted mix for lenses use 7 points: the centre and six 60% of the way to the corners.
@@ -578,7 +622,10 @@ def build() -> None:
 
     by_name: dict[str, list] = {}
     for r in top.get("rivers") or []:
-        wname = waterway_name(r.get("name") or "") if r.get("kind") == "waterloop" else None
+        rname = r.get("name") or ""
+        if rname in WATERWAY_LAKES:
+            continue
+        wname = waterway_name(rname) if r.get("kind") == "waterloop" else None
         if wname:
             by_name.setdefault(wname, []).extend(
                 [proj(lon, lat) for lon, lat in ln] for ln in r["lines"]
@@ -607,7 +654,10 @@ def build() -> None:
 
     lakes = []
     for r in top.get("rivers") or []:
-        if r.get("kind") != "meer, plas" or r.get("name") not in RANDMEREN_LAKES:
+        rname = r.get("name") or ""
+        is_randmeer = r.get("kind") == "meer, plas" and rname in RANDMEREN_LAKES
+        is_trunk_poly = rname in WATERWAY_LAKES
+        if not (is_randmeer or is_trunk_poly):
             continue
         rings = []
         for ring in r.get("lines") or []:
@@ -618,7 +668,9 @@ def build() -> None:
             if len(pts2) >= 4:
                 rings.append([round(v, 2) for p in pts2 for v in p])
         if rings:
-            lakes.append({"name": r["name"], "rings": rings})
+            lakes.append({"name": rname, "rings": rings})
+    for cname, pts in WATERWAY_CONNECTORS:
+        lakes.append({"name": cname, "rings": [[round(v, 2) for p in pts for v in p]]})
 
     cover_table = [{"id": 0, "key": "none", "name": "None", "rule": "Water, foreign land, or no Dutch land samples."}] + [
         {"id": cid, "key": key, "name": name, "color": color, "rule": rule}

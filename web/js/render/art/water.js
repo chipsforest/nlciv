@@ -824,7 +824,7 @@ function prepBorderLakes(w) {
       }
       path.closePath();
     }
-    list.push({ path, bbox: [x0, y0, x1, y1] });
+    list.push({ path, bbox: [x0, y0, x1, y1], clipLand: /(sea reach|east link)/.test(lk.name || "") });
   }
   borderLakesCache.set(w, list);
   return list;
@@ -833,6 +833,7 @@ function prepBorderLakes(w) {
 function drawBorderLakes(ctx, w, { s, Rpx, lens }) {
   const lakes = prepBorderLakes(w);
   if (!lakes.length) return;
+  const G = shoreGeom(w);
   const view = visibleRect(ctx);
   const padKm = 4 / s;
   ctx.save();
@@ -840,6 +841,8 @@ function drawBorderLakes(ctx, w, { s, Rpx, lens }) {
   ctx.lineCap = "round";
   for (const lk of lakes) {
     if (view && (lk.bbox[2] < view[0] - padKm || lk.bbox[0] > view[2] + padKm || lk.bbox[3] < view[1] - padKm || lk.bbox[1] > view[3] + padKm)) continue;
+    ctx.save();
+    if (lk.clipLand && G?.landRegion) ctx.clip(G.landRegion, "evenodd");
     if (lens) {
       ctx.fillStyle = "rgba(48, 118, 170, 0.78)";
       ctx.fill(lk.path, "evenodd");
@@ -860,6 +863,7 @@ function drawBorderLakes(ctx, w, { s, Rpx, lens }) {
       ctx.lineWidth = Math.max(0.85, Math.min(1.6, Rpx * 0.06)) / s;
       ctx.stroke(lk.path);
     }
+    ctx.restore();
   }
   ctx.restore();
 }

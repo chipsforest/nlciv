@@ -43,6 +43,7 @@ export const WONDER_MOTIF_BY_ID = {
   "landmark-oosterscheldekering": "barrier",
   "landmark-afsluitdijk": "dam",
   "landmark-vredespaleis": "palace",
+  "landmark-zandvoort": "racetrack",
   // US legacy entries preserved harmlessly
   "nps-GRCA": "canyon", "nps-ZION": "canyon",
   "nps-ROMO": "peak", "nps-GLAC": "peak", "nps-GRTE": "peak", "nps-YOSE": "peak",

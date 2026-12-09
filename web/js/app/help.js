@@ -15,7 +15,7 @@ const ROWS = [
   ["Explore", [
     [["Click city"], "Open the city screen"],
     [["Click land"], "Open that province"],
-    [["/", `${MOD} K`], "Search cities and provinces"],
+    [["/", `${MOD} K`], "Search cities, dorpen & provinces"],
     [["L", "Shift L"], "Next / previous lens"],
     [["Legend"], "Hover or drag the scale to show only that range"],
     [["R"], "Show or hide resources"],
@@ -40,6 +40,7 @@ export function initHelp({ onStartTour } = {}) {
       </section>`).join("")}</div>
     <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
       The link in the address bar always reopens this exact view.
+      Adapted for the Netherlands by <b>Gustavo Carrera</b> (<a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">LinkedIn</a>) ·
       Source code: <a href="https://github.com/chipsforest/nlciv" target="_blank" rel="noopener">github.com/chipsforest/nlciv</a>
       (MIT; a fork of <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy; run it with uv, see its README).</p>
     ${onStartTour ? `<div class="help-actions"><button type="button" class="btn help-tour-btn" data-tour-start>Take a guided tour</button></div>` : ""}`;

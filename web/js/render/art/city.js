@@ -662,15 +662,31 @@ function gridLayout(cls, seed, R, Rpx, landmark) {
 // --- Dutch city landmarks --------------------------------------------------------------------------------------
 
 const CITY_LANDMARK = {
-  GM0363: { key: "amsterdam", su: 3.4, sv: 3.4 },  // Royal Palace on Dam Square + Concentric Canals + Centraal
-  GM0599: { key: "rotterdam", su: 3.6, sv: 3.6 },  // Erasmusbrug + Nieuwe Maas + De Rotterdam + Euromast
-  GM0518: { key: "denhaag", su: 3.2, sv: 3.2 },    // Binnenhof & Hofvijver + Hoftoren
-  GM0344: { key: "utrecht", su: 3.5, sv: 3.3 },    // Utrecht Centraal covered Bollen canopy + Domtoren + Oudegracht
-  GM0479: { key: "zaandam", su: 3.2, sv: 3.0 },    // Inntel Hotel Zaandam stacked Zaan houses + Windmill
-  GM0772: { key: "eindhoven", su: 3.1, sv: 3.1 },  // Evoluon flying-saucer dome + Lichtoren
-  GM0014: { key: "groningen", su: 3.0, sv: 3.0 },  // Martinitoren + Grote Markt + Groninger Museum
-  GM0935: { key: "maastricht", su: 3.2, sv: 3.0 }, // Sint Servaasbrug across the Maas + red Sint-Janskerk
-  GM0503: { key: "delft", su: 2.9, sv: 2.9 },      // Nieuwe Kerk needle tower + Markt & Oude Delft canal
+  GM0363: { key: "amsterdam", su: 3.6, sv: 3.6 },       // Centraal + Paleis op de Dam + Rijksmuseum + Westertoren + A'DAM/EYE + Canals
+  GM0599: { key: "rotterdam", su: 3.6, sv: 3.6 },       // Erasmusbrug + Nieuwe Maas + De Rotterdam + Euromast + Kubuswoningen
+  GM0518: { key: "denhaag", su: 3.2, sv: 3.2 },         // Binnenhof & Hofvijver + Hoftoren
+  GM0344: { key: "utrecht", su: 3.5, sv: 3.3 },         // Utrecht Centraal covered Bollen canopy + Domtoren + Oudegracht
+  GM0479: { key: "zaandam", su: 3.4, sv: 3.2 },         // Inntel Hotel Zaandam stacked Zaan houses + Windmills & Zaan timber quay
+  GM0772: { key: "eindhoven", su: 3.1, sv: 3.1 },       // Evoluon flying-saucer dome + Lichtoren
+  GM0014: { key: "groningen", su: 3.0, sv: 3.0 },       // Martinitoren + Grote Markt + Groninger Museum
+  GM0935: { key: "maastricht", su: 3.2, sv: 3.0 },      // Sint Servaasbrug across the Maas + red Sint-Janskerk
+  GM0503: { key: "delft", su: 2.9, sv: 2.9 },           // Nieuwe Kerk needle tower + Stadhuis & Oude Delft canal
+  GM0034: { key: "almere", su: 3.1, sv: 3.0 },          // Weerwater lakefront + Kunstlinie + WTC twin skyline towers
+  GM0855: { key: "tilburg", su: 3.0, sv: 2.9 },         // Westpoint tower + Spoorzone textile chimney
+  GM0758: { key: "breda", su: 3.0, sv: 2.9 },           // Grote Kerk tower + Kasteel van Breda moat
+  GM0268: { key: "nijmegen", su: 3.2, sv: 3.1 },        // Waalbrug steel arch over the Waal + Stevenskerk
+  GM0202: { key: "arnhem", su: 3.1, sv: 3.0 },          // John Frostbrug over the Nederrijn + Eusebiuskerk
+  GM0200: { key: "apeldoorn", su: 3.1, sv: 3.0 },       // Paleis Het Loo royal wings & parterre gardens
+  GM0392: { key: "haarlem", su: 3.0, sv: 2.9 },         // Grote of Sint-Bavokerk lantern spire + Molen De Adriaan on Spaarne
+  GM0394: { key: "haarlemmermeer", su: 3.2, sv: 3.0 },  // Schiphol Air Traffic Control Tower & terminal piers
+  GM0307: { key: "amersfoort", su: 3.0, sv: 2.9 },      // Onze Lieve Vrouwetoren ("Lange Jan") + Koppelpoort watergate
+  GM0153: { key: "enschede", su: 2.9, sv: 2.9 },        // Alphatoren + Twente textile factory tower
+  GM0796: { key: "denbosch", su: 3.0, sv: 2.9 },        // Sint-Janskathedraal & Binnendieze canal
+  GM0193: { key: "zwolle", su: 3.0, sv: 2.9 },          // Peperbus onion dome + Sassenpoort brick city gate + Fundatie cloud
+  GM0546: { key: "leiden", su: 3.0, sv: 2.9 },          // De Burcht circular mound fort + Molen De Valk tower mill
+  GM0080: { key: "leeuwarden", su: 2.9, sv: 2.9 },      // Leaning Oldehove brick tower + Achmeatoren
+  GM0505: { key: "dordrecht", su: 3.0, sv: 2.9 },       // Grote Kerk on the Oude Maas + Groothoofdspoort
+  GM0361: { key: "alkmaar", su: 2.9, sv: 2.9 },         // De Waag cheese-market spire + Noordhollandsch Kanaal
 };
 
 function landmarkFor(city, capital = false) {
@@ -720,17 +736,51 @@ function drawSpireTower(p, cx, cy, w, baseH, stageH, spireH, baseCol, stoneCol, 
   fillPoly(g, [top.S, top.E, tip], css(shade(copperCol || P.roofs[2], -0.32)));
 }
 
+function drawWindmillTile(p, mx, my, q, baseCol, capCol) {
+  const g = p.g;
+  const F = foot(mx, my, q * 0.38, q * 0.38);
+  p.shadow(F, q * 1.2);
+  p.box(F, 0, q * 0.42, baseCol);
+  const cap = p.box(foot(mx, my, q * 0.26, q * 0.26), q * 0.42, q * 0.54, capCol);
+  const hub = [(cap.S[0] + cap.W[0]) / 2, cap.S[1] - q * 0.14];
+  const len = q * 0.78;
+  g.beginPath();
+  for (const a of [0.65, 2.22, 3.79, 5.36]) {
+    g.moveTo(hub[0], hub[1]);
+    g.lineTo(hub[0] + Math.cos(a) * len, hub[1] + Math.sin(a) * len);
+  }
+  g.strokeStyle = "rgba(248,244,232,.95)";
+  g.lineWidth = Math.max(p.px(1.2), q * 0.08);
+  g.stroke();
+}
+
+function drawArchBridge(p, ax, ay, bx, by, q, deckCol, archCol) {
+  const g = p.g, dw = q * 0.24, h = q * 0.24;
+  const a = up([ax, ay], h), b = up([bx, by], h);
+  for (const t of [0.18, 0.82]) {
+    p.box(foot(ax + (bx - ax) * t, ay + (by - ay) * t, q * 0.15, q * 0.15), 0, h, deckCol);
+  }
+  fillPoly(g, [[a[0] - dw, a[1]], [a[0] + dw, a[1]], [b[0] + dw, b[1]], [b[0] - dw, b[1]]], css(deckCol));
+  const midX = (a[0] + b[0]) * 0.5, midY = (a[1] + b[1]) * 0.5 - q * 0.95;
+  g.beginPath();
+  g.moveTo(a[0], a[1]);
+  g.quadraticCurveTo(midX, midY, b[0], b[1]);
+  g.strokeStyle = css(archCol);
+  g.lineWidth = Math.max(p.px(1.8), q * 0.12);
+  g.stroke();
+}
+
 function paintLandmarkGround(p, C) {
   const g = p.g, q = C.q, k = C.key;
   // Base cobbled plaza across central zone
   fillPoly(g, foot(0, 0, C.su, C.sv), css(P.plaza));
 
   if (k === "amsterdam") {
-    // IJ waterfront band at north, plus three iconic concentric canal arcs wrapping south/west/east
-    drawRiverBand(g, q * 0.2, -C.su, C.su, -C.sv, -C.sv + q * 0.85);
-    for (const rC of [1.45 * q, 2.25 * q, 3.05 * q]) {
+    // Wide IJ harbour along the north edge + concentric Herengracht / Keizersgracht / Prinsengracht canals
+    drawRiverBand(g, q * 0.22, -C.su, C.su, -C.sv, -C.sv + q * 1.1);
+    for (const rC of [1.48 * q, 2.26 * q, 3.04 * q]) {
       g.beginPath();
-      g.ellipse(0, q * 0.15, rC * 1.15, rC * 0.62, 0, -0.1 * Math.PI, 1.1 * Math.PI);
+      g.ellipse(0, q * 0.18, rC * 1.15, rC * 0.62, 0, -0.08 * Math.PI, 1.08 * Math.PI);
       g.strokeStyle = css(NL_QUAY);
       g.lineWidth = Math.max(p.px(2.4), q * 0.34);
       g.stroke();
@@ -740,21 +790,18 @@ function paintLandmarkGround(p, C) {
     }
     // Brick bridges crossing the canals along Damrak / Vijzelstraat axes
     if (p.detail >= 1) {
-      for (const ang of [Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.75]) {
-        for (const rC of [1.45 * q, 2.25 * q]) {
-          const bx = Math.cos(ang) * rC * 1.15, by = q * 0.15 + Math.sin(ang) * rC * 0.62;
-          fillPoly(g, foot(bx, by, q * 0.22, q * 0.14), css(NL_BRICK));
+      for (const ang of [Math.PI * 0.22, Math.PI * 0.5, Math.PI * 0.78]) {
+        for (const rC of [1.48 * q, 2.26 * q]) {
+          const bx = Math.cos(ang) * rC * 1.15, by = q * 0.18 + Math.sin(ang) * rC * 0.62;
+          fillPoly(g, foot(bx, by, q * 0.24, q * 0.15), css(NL_BRICK));
         }
       }
     }
-    // Dam square inner cobbles
-    const [dx, dy] = iso(-q * 0.1, -q * 0.3);
-    fillPoly(g, foot(dx, dy, q * 1.15, q * 1.0), css(P.plazaInner));
+    const [dx, dy] = iso(-q * 0.1, -q * 0.35);
+    fillPoly(g, foot(dx, dy, q * 1.25, q * 1.05), css(P.plazaInner));
   } else if (k === "rotterdam") {
-    // Wide Nieuwe Maas river channel crossing cleanly with quays on north & south banks
     drawRiverBand(g, q * 0.22, -C.su, C.su, -q * 0.85, q * 1.45);
   } else if (k === "denhaag") {
-    // Rectangular Hofvijver reflecting lake + green lawn forecourt around Binnenhof
     fillPoly(g, foot(0, 0, C.su, C.sv), css(P.lawn));
     const [bx0, by0] = iso(0, q * 0.45);
     fillPoly(g, foot(bx0, by0, q * 2.8, q * 1.5), css(P.plaza));
@@ -762,7 +809,6 @@ function paintLandmarkGround(p, C) {
     fillPoly(g, foot(hx, hy, q * 2.45, q * 0.92), css(NL_QUAY));
     fillPoly(g, foot(hx, hy, q * 2.3, q * 0.78), NL_WATER);
   } else if (k === "utrecht") {
-    // Rail corridor entering station + Oudegracht sunken canal along the east
     const [rx, ry] = iso(-q * 1.0, 0);
     fillPoly(g, foot(rx, ry, q * 1.85, C.sv), css([88, 86, 84]));
     if (p.detail >= 1) {
@@ -775,12 +821,10 @@ function paintLandmarkGround(p, C) {
     }
     drawRiverBand(g, q * 0.15, q * 2.2, q * 2.9, -C.sv, C.sv);
   } else if (k === "zaandam") {
-    // Zaan river along east bank + station forecourt west
-    drawRiverBand(g, q * 0.2, q * 1.35, q * 2.65, -C.sv, C.sv);
-    const [zx, zy] = iso(-q * 0.6, 0);
-    fillPoly(g, foot(zx, zy, q * 1.6, q * 1.8), css(P.plazaInner));
+    drawRiverBand(g, q * 0.22, q * 1.2, q * 2.7, -C.sv, C.sv);
+    const [zx, zy] = iso(-q * 0.7, 0);
+    fillPoly(g, foot(zx, zy, q * 1.9, q * 2.1), css(P.plazaInner));
   } else if (k === "eindhoven") {
-    // Green modernist campus lawn + circular reflecting pond under the Evoluon
     fillPoly(g, foot(0, 0, C.su, C.sv), css(P.lawn));
     const [px0, py0] = iso(-q * 0.5, q * 0.2);
     g.beginPath();
@@ -791,16 +835,32 @@ function paintLandmarkGround(p, C) {
     g.lineWidth = Math.max(p.px(1), q * 0.1);
     g.stroke();
   } else if (k === "groningen") {
-    // Grote Markt square + Verbindingskanaal water strip at south
     fillPoly(g, foot(0, -q * 0.2, q * 1.9, q * 1.7), css(P.plazaInner));
     drawRiverBand(g, q * 0.15, -C.su, C.su, q * 1.7, q * 2.65);
   } else if (k === "maastricht") {
-    // Wide Maas river across the middle
     drawRiverBand(g, q * 0.2, -C.su, C.su, -q * 0.5, q * 1.2);
-  } else if (k === "delft") {
-    // Markt square + thin Delft canal
+  } else if (k === "delft" || k === "denbosch" || k === "alkmaar") {
     fillPoly(g, foot(0, 0, q * 1.8, q * 1.6), css(P.plazaInner));
-    drawRiverBand(g, q * 0.12, -q * 2.5, -q * 2.0, -C.sv, C.sv);
+    drawRiverBand(g, q * 0.14, -q * 2.5, -q * 1.95, -C.sv, C.sv);
+  } else if (k === "almere") {
+    drawRiverBand(g, q * 0.22, -C.su, C.su, q * 0.65, C.sv); // Weerwater lake south
+  } else if (k === "nijmegen" || k === "arnhem" || k === "dordrecht") {
+    drawRiverBand(g, q * 0.22, -C.su, C.su, -q * 1.0, q * 0.55); // Waal / Nederrijn / Oude Maas
+  } else if (k === "haarlem" || k === "amersfoort") {
+    drawRiverBand(g, q * 0.16, q * 1.5, q * 2.35, -C.sv, C.sv); // Spaarne / Eem
+  } else if (k === "apeldoorn") {
+    fillPoly(g, foot(0, 0, C.su, C.sv), css(P.lawn));
+    const [cx0, cy0] = iso(0, q * 0.7);
+    fillPoly(g, foot(cx0, cy0, q * 1.7, q * 1.4), css(P.plazaInner));
+  } else if (k === "haarlemmermeer") {
+    // Schiphol intersecting tarmac runways
+    fillPoly(g, foot(0, 0, C.su, C.sv), css([74, 78, 84]));
+    for (const [u0, v0, u1, v1] of [[-C.su, -q * 0.6, C.su, -q * 0.2], [-q * 0.8, -C.sv, -q * 0.35, C.sv]]) {
+      fillPoly(g, [iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)], "#2e333a");
+    }
+  } else if (k === "leiden" || k === "breda") {
+    drawRiverBand(g, q * 0.16, -C.su, C.su, q * 1.65, q * 2.45);
+    fillPoly(g, foot(0, 0, q * 1.7, q * 1.5), css(P.lawn));
   }
 }
 
@@ -808,36 +868,60 @@ function landmarkItems(p, C) {
   const items = [], q = C.q, k = C.key, g = p.g;
 
   if (k === "amsterdam") {
-    // Amsterdam Centraal (red-brick twin-towered facade + vaulted glass train shed at north bank)
-    const [cx, cy] = iso(0, -C.sv + q * 0.95);
+    // EYE Film Museum (sleek cantilevered white wing across Het IJ) + A'DAM Lookout Tower on north bank
+    const [ex0, ey0] = iso(q * 1.65, -C.sv + q * 0.42);
+    items.push({
+      y: ey0,
+      draw: () => {
+        const Fe = foot(ex0, ey0, q * 0.92, q * 0.4);
+        p.shadow(Fe, q * 0.55);
+        p.box(Fe, 0, q * 0.34, P.white);
+      },
+    });
+    const [ax0, ay0] = iso(q * 0.65, -C.sv + q * 0.35);
+    items.push({
+      y: ay0,
+      draw: () => {
+        const Fa = foot(ax0, ay0, q * 0.38, q * 0.38);
+        p.shadow(Fa, q * 1.9);
+        p.box(Fa, 0, q * 1.55, P.glass[2], { glass: true });
+        p.box(foot(ax0, ay0, q * 0.46, q * 0.46), q * 1.55, q * 0.18, [224, 92, 68]); // Over The Edge red crown
+      },
+    });
+    // Amsterdam Centraal (rich Renaissance brick palace facade + central dome cupola + twin copper spires + glass shed)
+    const [cx, cy] = iso(-q * 0.15, -C.sv + q * 1.25);
     items.push({
       y: cy,
       draw: () => {
-        const Fc = foot(cx, cy, q * 1.9, q * 0.42);
-        p.shadow(Fc, q * 0.7);
-        p.box(Fc, 0, q * 0.52, NL_BRICK);
-        // Glass vaulted roof shed behind
-        const Fs = foot(cx, cy - q * 0.2, q * 1.6, q * 0.35);
-        p.box(Fs, q * 0.15, q * 0.45, P.glass[2], { glass: true });
-        // Twin clock towers
-        for (const tu of [-0.95 * q, 0.95 * q]) {
-          const [tx, ty] = iso(tu, -C.sv + q * 1.0);
-          drawSpireTower(p, tx, ty, q * 0.2, q * 0.55, q * 0.25, q * 0.38, NL_BRICK, P.marble, [78, 96, 114]);
+        const Fc = foot(cx, cy, q * 2.3, q * 0.46);
+        p.shadow(Fc, q * 0.9);
+        p.box(Fc, 0, q * 0.58, NL_BRICK);
+        const Fs = foot(cx, cy - q * 0.24, q * 1.9, q * 0.38);
+        p.box(Fs, q * 0.18, q * 0.5, P.glass[2], { glass: true });
+        p.box(foot(cx, cy, q * 0.42, q * 0.46), q * 0.58, q * 0.24, P.stone[0]); // Central portal gable
+        for (const tu of [-1.05 * q, 1.05 * q]) {
+          const [tx, ty] = iso(-q * 0.15 + tu, -C.sv + q * 1.3);
+          drawSpireTower(p, tx, ty, q * 0.22, q * 0.62, q * 0.28, q * 0.44, NL_BRICK, P.marble, [78, 126, 114]);
         }
       },
     });
+    // Westerkerk / Westertoren (west canal ring with unmistakable azure-blue Emperor's Crown spire!)
+    const [wx0, wy0] = iso(-q * 2.25, -q * 0.25);
+    items.push({
+      y: wy0,
+      draw: () => drawSpireTower(p, wx0, wy0, q * 0.32, q * 1.05, q * 0.58, q * 0.65, NL_BRICK, P.marble, [48, 108, 194]),
+    });
     // Paleis op de Dam (sandstone neoclassical palace + green copper cupola)
-    const [px0, py0] = iso(-q * 0.2, -q * 0.15);
+    const [px0, py0] = iso(-q * 0.25, -q * 0.25);
     items.push({
       y: py0,
       draw: () => {
-        const F = foot(px0, py0, q * 0.95, q * 1.45);
-        p.shadow(F, q * 1.1);
-        p.box(F, 0, q * 0.72, [212, 198, 170]);
-        // Central pediment + green copper cupola dome
-        const Fc = foot(px0, py0, q * 0.55, q * 0.55);
-        p.box(Fc, q * 0.72, q * 0.22, [224, 212, 186]);
-        const dy = py0 - q * 0.94, dr = q * 0.34, dhh = q * 0.46;
+        const F = foot(px0, py0, q * 1.05, q * 1.5);
+        p.shadow(F, q * 1.2);
+        p.box(F, 0, q * 0.78, [212, 198, 170]);
+        const Fc = foot(px0, py0, q * 0.58, q * 0.58);
+        p.box(Fc, q * 0.78, q * 0.24, [224, 212, 186]);
+        const dy = py0 - q * 1.02, dr = q * 0.36, dhh = q * 0.48;
         g.beginPath();
         g.ellipse(px0, dy, dr, dr * 0.45, 0, 0, Math.PI);
         g.ellipse(px0, dy, dr, dhh, 0, Math.PI, 0);
@@ -849,18 +933,32 @@ function landmarkItems(p, C) {
         g.stroke();
       },
     });
-    // National Monument obelisk across Dam square
-    const [ox, oy] = iso(q * 1.0, -q * 0.15);
+    // National Monument obelisk across Dam Square
+    const [ox, oy] = iso(q * 0.95, -q * 0.25);
     items.push({
       y: oy,
       draw: () => {
-        const a = Math.max(q * 0.1, p.px(1.0)), h = q * 1.35;
+        const a = Math.max(q * 0.11, p.px(1.0)), h = q * 1.3;
         const F = foot(ox, oy, a, a);
         p.shadow(F, h);
         const t = p.box(F, 0, h, P.marble, { outline: false });
         const tip = [ox, oy - h - a * 1.8];
         fillPoly(g, [t.W, t.S, tip], css(shade(P.marble, 0.05)));
         fillPoly(g, [t.S, t.E, tip], css(shade(P.marble, -0.3)));
+      },
+    });
+    // Rijksmuseum (south Museumplein facade with twin Gothic Revival towers flanking central arch)
+    const [rx0, ry0] = iso(0, q * 2.15);
+    items.push({
+      y: ry0,
+      draw: () => {
+        const Fr = foot(rx0, ry0, q * 2.1, q * 0.48);
+        p.shadow(Fr, q * 0.95);
+        p.box(Fr, 0, q * 0.56, NL_DARK_BRICK);
+        for (const tu of [-0.72 * q, 0.72 * q]) {
+          const [tx, ty] = iso(tu, q * 2.15);
+          drawSpireTower(p, tx, ty, q * 0.2, q * 0.58, q * 0.24, q * 0.42, NL_BRICK, P.stone[0], [68, 82, 98]);
+        }
       },
     });
   } else if (k === "rotterdam") {
@@ -1068,26 +1166,26 @@ function landmarkItems(p, C) {
       },
     });
   } else if (k === "zaandam") {
-    // Inntel Hotel Zaandam: unmistakable stacked pyramid of ~70 bright green Zaan wooden houses + lone Blue House!
-    const [ix, iy] = iso(-q * 0.65, -q * 0.05);
+    // Inntel Hotel Zaandam: richer 5-tier stacked pyramid of Zaan wooden houses + bright Blue House + white bargeboards
+    const [ix, iy] = iso(-q * 0.75, -q * 0.05);
     items.push({
       y: iy,
       draw: () => {
         const layers = [
-          { du: 0, dv: 0, a: q * 1.15, b: q * 0.9, z: 0, h: q * 0.55, c: NL_ZAAN_GREEN[0] },
-          { du: -0.3 * q, dv: -0.1 * q, a: q * 0.72, b: q * 0.68, z: q * 0.55, h: q * 0.5, c: NL_ZAAN_GREEN[1] },
-          { du: 0.45 * q, dv: 0.15 * q, a: q * 0.62, b: q * 0.58, z: q * 0.55, h: q * 0.48, c: NL_ZAAN_GREEN[2] },
-          { du: -0.05 * q, dv: 0, a: q * 0.78, b: q * 0.62, z: q * 1.05, h: q * 0.48, c: NL_ZAAN_GREEN[3] },
-          { du: -0.58 * q, dv: 0.12 * q, a: q * 0.42, b: q * 0.38, z: q * 1.05, h: q * 0.44, c: NL_ZAAN_BLUE }, // Famous Blue House!
-          { du: 0.08 * q, dv: -0.04 * q, a: q * 0.52, b: q * 0.46, z: q * 1.53, h: q * 0.44, c: NL_ZAAN_GREEN[1] },
+          { du: 0, dv: 0, a: q * 1.35, b: q * 1.05, z: 0, h: q * 0.56, c: NL_ZAAN_GREEN[0] },
+          { du: -0.45 * q, dv: -0.15 * q, a: q * 0.8, b: q * 0.74, z: q * 0.56, h: q * 0.52, c: NL_ZAAN_GREEN[1] },
+          { du: 0.45 * q, dv: 0.18 * q, a: q * 0.72, b: q * 0.66, z: q * 0.56, h: q * 0.5, c: NL_ZAAN_GREEN[2] },
+          { du: -0.12 * q, dv: -0.04 * q, a: q * 0.88, b: q * 0.72, z: q * 1.08, h: q * 0.5, c: NL_ZAAN_GREEN[3] },
+          { du: -0.68 * q, dv: 0.14 * q, a: q * 0.48, b: q * 0.44, z: q * 1.08, h: q * 0.46, c: NL_ZAAN_BLUE }, // Monet's Blue House!
+          { du: 0.28 * q, dv: 0.08 * q, a: q * 0.58, b: q * 0.52, z: q * 1.58, h: q * 0.44, c: NL_ZAAN_GREEN[0] },
+          { du: -0.12 * q, dv: -0.05 * q, a: q * 0.52, b: q * 0.46, z: q * 1.58, h: q * 0.46, c: NL_ZAAN_GREEN[2] },
+          { du: 0.04 * q, dv: -0.02 * q, a: q * 0.42, b: q * 0.38, z: q * 2.04, h: q * 0.4, c: NL_ZAAN_GREEN[1] },
         ];
-        p.shadow(foot(ix, iy, q * 1.15, q * 0.9), q * 2.25);
+        p.shadow(foot(ix, iy, q * 1.35, q * 1.05), q * 2.65);
         for (const ly of layers) {
-          const [hx, hy] = iso(-q * 0.65 + ly.du, -q * 0.05 + ly.dv);
+          const [hx, hy] = iso(-q * 0.75 + ly.du, -q * 0.05 + ly.dv);
           const F = foot(hx, hy, ly.a, ly.b);
           const bx = p.box(F, ly.z, ly.h, ly.c);
-          // Pitched Dutch Zaan gable roof & crisp white trim peak on the front corners
-          const ztop = ly.z + ly.h;
           const pk = [(bx.N[0] + bx.E[0]) / 2, (bx.N[1] + bx.E[1]) / 2 - ly.b * 0.55];
           const pk2 = [(bx.W[0] + bx.S[0]) / 2, (bx.W[1] + bx.S[1]) / 2 - ly.b * 0.55];
           fillPoly(g, [bx.W, bx.S, pk2], css(P.roofs[0]));
@@ -1095,33 +1193,29 @@ function landmarkItems(p, C) {
           if (p.detail >= 1) {
             g.beginPath();
             g.moveTo(bx.W[0], bx.W[1]); g.lineTo(pk2[0], pk2[1]); g.lineTo(bx.S[0], bx.S[1]);
-            g.strokeStyle = "rgba(250,250,245,.9)";
-            g.lineWidth = Math.max(p.px(0.8), q * 0.05);
+            g.strokeStyle = "rgba(250,250,245,.92)";
+            g.lineWidth = Math.max(p.px(0.85), q * 0.055);
             g.stroke();
           }
         }
       },
     });
-    // Zaanse Schans octagonal green-and-thatch windmill on the east river bank
-    const [mx, my] = iso(q * 2.0, -q * 0.85);
+    // Twin Zaanse industrial windmills + green wooden merchant house lining the Zaan riverfront
+    for (const [mu, mv, col] of [[1.95, -1.3, NL_ZAAN_GREEN[0]], [2.15, 0.95, NL_ZAAN_GREEN[3]]]) {
+      const [mx, my] = iso(q * mu, q * mv);
+      items.push({ y: my, draw: () => drawWindmillTile(p, mx, my, q, NL_BRICK, col) });
+    }
+    const [whx, why] = iso(q * 0.65, q * 1.45);
     items.push({
-      y: my,
+      y: why,
       draw: () => {
-        const F = foot(mx, my, q * 0.34, q * 0.34);
-        p.shadow(F, q * 1.15);
-        p.box(F, 0, q * 0.4, NL_BRICK);
-        const cap = p.box(foot(mx, my, q * 0.24, q * 0.24), q * 0.4, q * 0.55, NL_ZAAN_GREEN[0]);
-        // Windmill 4 diagonal sails
-        const hub = [(cap.S[0] + cap.W[0]) / 2, cap.S[1] - q * 0.12];
-        const len = q * 0.72;
-        g.beginPath();
-        for (const a of [0.65, 2.22, 3.79, 5.36]) {
-          g.moveTo(hub[0], hub[1]);
-          g.lineTo(hub[0] + Math.cos(a) * len, hub[1] + Math.sin(a) * len);
-        }
-        g.strokeStyle = "rgba(248,244,232,.95)";
-        g.lineWidth = Math.max(p.px(1.2), q * 0.075);
-        g.stroke();
+        const F = foot(whx, why, q * 0.78, q * 0.45);
+        p.shadow(F, q * 0.75);
+        const b = p.box(F, 0, q * 0.55, NL_ZAAN_GREEN[1]);
+        const pk = [(b.N[0] + b.E[0]) / 2, (b.N[1] + b.E[1]) / 2 - q * 0.35];
+        const pk2 = [(b.W[0] + b.S[0]) / 2, (b.W[1] + b.S[1]) / 2 - q * 0.35];
+        fillPoly(g, [b.W, b.S, pk2], css(P.roofs[0]));
+        fillPoly(g, [b.S, b.E, pk, pk2], css(shade(P.roofs[0], -0.22)));
       },
     });
   } else if (k === "eindhoven") {
@@ -1230,6 +1324,132 @@ function landmarkItems(p, C) {
         p.box(F, 0, q * 0.45, NL_DARK_BRICK);
       },
     });
+  } else if (k === "almere") {
+    const [kx, ky] = iso(0, q * 0.45);
+    items.push({ y: ky, draw: () => { p.shadow(foot(kx, ky, q * 1.9, q * 0.7), q * 0.7); p.box(foot(kx, ky, q * 1.9, q * 0.7), 0, q * 0.48, P.glass[2], { glass: true }); } });
+    for (const [u, h] of [[-1.0, 1.95], [1.05, 1.65]]) {
+      const [tx, ty] = iso(q * u, -q * 0.75);
+      items.push({ y: ty, draw: () => { const F = foot(tx, ty, q * 0.52, q * 0.52); p.shadow(F, q * (h + 0.3)); p.box(F, 0, q * h, P.glass[0], { glass: true }); } });
+    }
+  } else if (k === "tilburg") {
+    const [wx0, wy0] = iso(-q * 0.6, -q * 0.2);
+    items.push({
+      y: wy0,
+      draw: () => {
+        const F = foot(wx0, wy0, q * 0.56, q * 0.56);
+        p.shadow(F, q * 2.5);
+        p.box(F, 0, q * 1.85, P.white);
+        p.box(foot(wx0, wy0, q * 0.4, q * 0.4), q * 1.85, q * 0.55, P.glass[2], { glass: true });
+      },
+    });
+    const [fx, fy] = iso(q * 1.1, q * 0.4);
+    items.push({ y: fy, draw: () => { p.shadow(foot(fx, fy, q * 1.2, q * 0.7), q * 1.2); p.box(foot(fx, fy, q * 1.2, q * 0.7), 0, q * 0.55, NL_BRICK); p.box(foot(fx + q * 0.2, fy, q * 0.16, q * 0.16), q * 0.55, q * 0.9, NL_DARK_BRICK); } });
+  } else if (k === "breda") {
+    const [gx, gy] = iso(0, -q * 0.3);
+    items.push({ y: gy, draw: () => drawSpireTower(p, gx, gy, q * 0.4, q * 1.3, q * 0.65, q * 0.75, NL_BRICK, P.marble, [78, 114, 108]) });
+    const [cx0, cy0] = iso(-q * 1.35, q * 0.7);
+    items.push({ y: cy0, draw: () => { p.shadow(foot(cx0, cy0, q * 0.9, q * 0.8), q * 0.75); p.box(foot(cx0, cy0, q * 0.9, q * 0.8), 0, q * 0.55, P.stone[0]); } });
+  } else if (k === "nijmegen") {
+    const [ax, ay] = iso(0, -q * 1.25), [bx, by] = iso(0, q * 0.75);
+    items.push({ y: (ay + by) / 2, draw: () => drawArchBridge(p, ax, ay, bx, by, q, P.marble, [154, 188, 166]) });
+    const [sx, sy] = iso(-q * 1.35, q * 1.45);
+    items.push({ y: sy, draw: () => drawSpireTower(p, sx, sy, q * 0.34, q * 1.15, q * 0.5, q * 0.58, NL_BRICK, P.marble, [72, 92, 106]) });
+  } else if (k === "arnhem") {
+    const [ax, ay] = iso(0, -q * 1.25), [bx, by] = iso(0, q * 0.75);
+    items.push({ y: (ay + by) / 2, draw: () => drawArchBridge(p, ax, ay, bx, by, q, [130, 144, 158], [90, 104, 118]) });
+    const [ex, ey] = iso(q * 1.3, -q * 1.55);
+    items.push({ y: ey, draw: () => drawSpireTower(p, ex, ey, q * 0.32, q * 1.15, q * 0.55, q * 0.65, NL_BRICK, P.glass[2], [116, 174, 212]) });
+  } else if (k === "apeldoorn") {
+    const [px0, py0] = iso(0, -q * 0.85);
+    items.push({
+      y: py0,
+      draw: () => {
+        p.shadow(foot(px0, py0, q * 2.2, q * 0.85), q * 0.95);
+        p.box(foot(px0, py0, q * 2.2, q * 0.72), 0, q * 0.65, P.white);
+        p.box(foot(px0 - q * 1.05, py0 + q * 0.55, q * 0.5, q * 0.95), 0, q * 0.52, [224, 218, 204]);
+        p.box(foot(px0 + q * 1.05, py0 + q * 0.55, q * 0.5, q * 0.95), 0, q * 0.52, [224, 218, 204]);
+      },
+    });
+  } else if (k === "haarlem") {
+    const [bx, by] = iso(-q * 0.45, -q * 0.1);
+    items.push({ y: by, draw: () => drawSpireTower(p, bx, by, q * 0.38, q * 1.05, q * 0.52, q * 0.72, NL_BRICK, [48, 56, 68], [216, 176, 68]) });
+    const [mx, my] = iso(q * 1.35, q * 0.4);
+    items.push({ y: my, draw: () => drawWindmillTile(p, mx, my, q, NL_BRICK, P.white) });
+  } else if (k === "haarlemmermeer") {
+    // Schiphol Air Traffic Control Tower + concourse pier
+    const [tx0, ty0] = iso(-q * 0.25, -q * 0.15);
+    items.push({
+      y: ty0,
+      draw: () => {
+        p.shadow(foot(tx0, ty0, q * 1.85, q * 0.5), q * 0.6);
+        p.box(foot(tx0, ty0, q * 1.85, q * 0.48), 0, q * 0.4, P.glass[2], { glass: true });
+        const F = foot(tx0 + q * 0.35, ty0 - q * 0.6, q * 0.28, q * 0.28);
+        p.shadow(F, q * 2.2);
+        p.box(F, 0, q * 1.65, P.white);
+        p.box(foot(tx0 + q * 0.35, ty0 - q * 0.6, q * 0.48, q * 0.48), q * 1.65, q * 0.35, P.glass[2], { glass: true });
+      },
+    });
+  } else if (k === "amersfoort") {
+    const [lx, ly] = iso(-q * 0.35, -q * 0.1);
+    items.push({ y: ly, draw: () => drawSpireTower(p, lx, ly, q * 0.36, q * 1.45, q * 0.68, q * 0.72, NL_BRICK, P.marble, [78, 96, 114]) });
+    const [kx0, ky0] = iso(q * 1.9, -q * 0.3);
+    items.push({ y: ky0, draw: () => { p.shadow(foot(kx0, ky0, q * 0.55, q * 1.2), q * 0.9); p.box(foot(kx0, ky0, q * 0.55, q * 1.2), 0, q * 0.62, NL_DARK_BRICK); } });
+  } else if (k === "enschede") {
+    const [ax0, ay0] = iso(-q * 0.55, -q * 0.15);
+    items.push({ y: ay0, draw: () => { const F = foot(ax0, ay0, q * 0.52, q * 0.52); p.shadow(F, q * 2.35); p.box(F, 0, q * 2.05, P.stone[0]); } });
+    const [tx0, ty0] = iso(q * 1.0, q * 0.35);
+    items.push({ y: ty0, draw: () => drawSpireTower(p, tx0, ty0, q * 0.3, q * 0.85, q * 0.45, q * 0.35, NL_BRICK, P.marble, [84, 96, 108]) });
+  } else if (k === "denbosch") {
+    const [sx, sy] = iso(0, -q * 0.15);
+    items.push({ y: sy, draw: () => drawSpireTower(p, sx, sy, q * 0.42, q * 1.15, q * 0.55, q * 0.72, P.stone[0], P.marble, [78, 126, 114]) });
+    const [sx2, sy2] = iso(q * 0.85, q * 0.45);
+    items.push({ y: sy2, draw: () => drawSpireTower(p, sx2, sy2, q * 0.28, q * 0.75, q * 0.38, q * 0.42, NL_BRICK, P.stone[0], [78, 126, 114]) });
+  } else if (k === "zwolle") {
+    const [px0, py0] = iso(-q * 0.65, -q * 0.25);
+    items.push({ y: py0, draw: () => drawSpireTower(p, px0, py0, q * 0.38, q * 1.35, q * 0.58, q * 0.48, NL_BRICK, P.marble, [96, 152, 132]) });
+    const [fx, fy] = iso(q * 1.1, q * 0.25);
+    items.push({
+      y: fy,
+      draw: () => {
+        const F = foot(fx, fy, q * 0.9, q * 0.65);
+        p.shadow(F, q * 1.15);
+        p.box(F, 0, q * 0.55, P.marble);
+        g.beginPath(); g.ellipse(fx, fy - q * 0.72, q * 0.48, q * 0.32, 0, 0, Math.PI * 2);
+        g.fillStyle = "#f2f4f7"; g.fill(); g.strokeStyle = "rgba(60,72,88,.45)"; g.lineWidth = p.px(0.6); g.stroke();
+      },
+    });
+  } else if (k === "leiden") {
+    const [bx0, by0] = iso(-q * 0.65, -q * 0.25);
+    items.push({
+      y: by0,
+      draw: () => {
+        p.shadow(foot(bx0, by0, q * 1.15, q * 1.15), q * 0.85);
+        p.box(foot(bx0, by0, q * 1.15, q * 1.15), 0, q * 0.42, [96, 128, 66]);
+        p.box(foot(bx0, by0, q * 0.82, q * 0.82), q * 0.42, q * 0.38, NL_BRICK);
+      },
+    });
+    const [mx, my] = iso(q * 1.25, q * 0.35);
+    items.push({ y: my, draw: () => drawWindmillTile(p, mx, my, q, NL_BRICK, NL_DARK_BRICK) });
+  } else if (k === "leeuwarden") {
+    const [ox0, oy0] = iso(-q * 0.7, q * 0.15);
+    items.push({
+      y: oy0,
+      draw: () => {
+        const F = foot(ox0, oy0, q * 0.54, q * 0.54);
+        p.shadow(F, q * 1.45);
+        p.box(F, 0, q * 1.25, NL_BRICK); // Oldehove leaning square stubby brick tower
+      },
+    });
+    const [ax0, ay0] = iso(q * 1.05, -q * 0.2);
+    items.push({ y: ay0, draw: () => { const F = foot(ax0, ay0, q * 0.48, q * 0.48); p.shadow(F, q * 2.4); p.box(F, 0, q * 1.9, P.white); p.box(foot(ax0, ay0, q * 0.28, q * 0.28), q * 1.9, q * 0.48, P.glass[2], { glass: true }); } });
+  } else if (k === "dordrecht") {
+    const [gx, gy] = iso(-q * 0.3, q * 0.95);
+    items.push({ y: gy, draw: () => { p.shadow(foot(gx, gy, q * 0.52, q * 0.52), q * 1.65); p.box(foot(gx, gy, q * 0.52, q * 0.52), 0, q * 1.45, NL_BRICK); } });
+    const [px0, py0] = iso(q * 1.15, -q * 1.15);
+    items.push({ y: py0, draw: () => drawSpireTower(p, px0, py0, q * 0.42, q * 0.45, q * 0.25, q * 0.3, NL_DARK_BRICK, P.stone[0], [78, 126, 114]) });
+  } else if (k === "alkmaar") {
+    const [wx0, wy0] = iso(0, -q * 0.1);
+    items.push({ y: wy0, draw: () => drawSpireTower(p, wx0, wy0, q * 0.38, q * 0.72, q * 0.45, q * 0.55, NL_BRICK, P.marble, [78, 126, 114]) });
   }
   return items;
 }

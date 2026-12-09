@@ -19,6 +19,7 @@ class DutchLandmarksTest(unittest.TestCase):
         self.assertIn("landmark-oosterscheldekering", ids)
         self.assertIn("landmark-afsluitdijk", ids)
         self.assertIn("landmark-vredespaleis", ids)
+        self.assertIn("landmark-zandvoort", ids)
 
     def test_wonders_check_passes_with_landmarks(self):
         results = wonders.check(WEB_DATA)

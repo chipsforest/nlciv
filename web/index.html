@@ -6,7 +6,7 @@
   <title>nlciv — the Netherlands as a strategy game</title>
   <meta name="description" content="The real Netherlands drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public Dutch data.">
   <meta name="theme-color" content="#131e2a">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%232a4d8f'/%3E%3Cpath fill='%23f8f0d8' d='M32 14l4.9 11.3 12.2 1.1-9.3 8.1 2.8 12-10.6-6.4-10.6 6.4 2.8-12-9.3-8.1 12.2-1.1z'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='c'%3E%3Ccircle cx='32' cy='32' r='25'/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Cg clip-path='url(%23c)'%3E%3Crect x='7' y='7' width='50' height='16.7' fill='%23ae1c28'/%3E%3Crect x='7' y='23.7' width='50' height='16.6' fill='%23ffffff'/%3E%3Crect x='7' y='40.3' width='50' height='16.7' fill='%2321468b'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23120d06' stroke-opacity='.25' stroke-width='1.5'/%3E%3C/svg%3E">
   <!-- Social cards. There is no live site yet, so there is no canonical URL and no preview image (crawlers need absolute
        URLs). When a copy is published, add <link rel="canonical">, og:image and twitter:image with its absolute address. -->
   <meta property="og:type" content="website">
@@ -21,7 +21,7 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand" title="Netherlands"><span class="brand-emblem" aria-hidden="true">★</span><span class="brand-text">Netherlands</span></div>
+    <div class="brand" title="Netherlands"><span class="brand-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><clipPath id="nl-emblem"><circle cx="12" cy="12" r="12"/></clipPath><g clip-path="url(#nl-emblem)"><rect y="0" width="24" height="8" fill="#ae1c28"/><rect y="8" width="24" height="8" fill="#ffffff"/><rect y="16" width="24" height="8" fill="#21468b"/></g></svg></span><span class="brand-text">Netherlands</span></div>
     <div id="yields" class="yields" aria-label="National yields"></div>
     <div class="spacer"></div>
     <div class="search" role="search">
