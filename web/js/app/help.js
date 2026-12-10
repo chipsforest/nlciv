@@ -67,7 +67,10 @@ export function initHelp({ onStartTour } = {}) {
         <div class="help-row"><span class="keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
       </section>`).join("")}</div>
     <p class="help-foot">${nl ? "Alle cijfers komen uit Nederlandse open data: bekijk de <b>Almanak</b> voor bronnen." : "Every number traces back to public data: open the <b>Almanac</b> for sources. The link in the address bar always reopens this exact view."}
-      Adapted for the Netherlands by <b>Gustavo Carrera</b> (<a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">LinkedIn</a>) ·
+      ${nl
+        ? 'Gegenereerd met <b>Antigravity</b> (AI-ondersteund gebouwd — niet volledig met de hand door een mens geprogrammeerd), onder leiding van <b>Gustavo Carrera</b>'
+        : 'Generated with <b>Antigravity</b> (AI-built — not fully hand-coded by a human), directed for the Netherlands by <b>Gustavo Carrera</b>'}
+      (<a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">LinkedIn</a>) ·
       Source code: <a href="https://github.com/chipsforest/nlciv" target="_blank" rel="noopener">github.com/chipsforest/nlciv</a>
       (MIT; a fork of <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy; run it with uv, see its README).</p>
     ${onStartTour ? `<div class="help-actions"><button type="button" class="btn help-tour-btn" data-tour-start>${t("takeTour")}</button></div>` : ""}`;

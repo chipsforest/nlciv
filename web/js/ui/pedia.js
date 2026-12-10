@@ -37,7 +37,11 @@ export function initPedia(data) {
       <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it ·
       / or ⌘K to search · L to cycle lenses · R to show or hide resources · ? for all shortcuts · Esc to close.</p>
       <p>The address bar always holds a link to what you're looking at (lens, selection and view); use <i>Share</i> to copy it
-      or to download a picture.</p>`,
+      or to download a picture.</p>
+      <h4>Credits &amp; Creation</h4>
+      <p>This project was generated with <b>Antigravity</b> (AI-assisted engineering — not fully hand-coded by a human),
+      directed by <b>Gustavo Carrera</b> (<a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">LinkedIn</a>),
+      and adapted from <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy (MIT licence).</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
       <p>Civilization's yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
