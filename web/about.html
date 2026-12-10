@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About — nlciv (The Netherlands as a Strategy Map)</title>
+  <meta name="description" content="Learn how nlciv transforms Dutch open data from CBS StatLine, PDOK, Kadaster, KNMI, RVO and DUO into an interactive hex strategy atlas, generated with Antigravity AI.">
+  <link rel="canonical" href="https://nlciv.com/about.html">
+  <meta name="theme-color" content="#131e2a">
+  <style>
+    :root { --bg: #0c1726; --card: #132236; --ink: #efe7d4; --dim: #b4aa90; --gold: #c9a45c; --gold-b: #f2c94c; --line: rgba(201,164,92,.28); }
+    body { margin: 0; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: radial-gradient(circle at top, #172a42, var(--bg)); color: var(--ink); min-height: 100vh; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 36px 20px 64px; }
+    nav { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+    nav a { color: var(--gold-b); text-decoration: none; font-weight: 600; font-size: 14px; }
+    nav a:hover { text-decoration: underline; }
+    nav .brand { font-family: Georgia, serif; font-size: 20px; letter-spacing: .06em; margin-right: auto; }
+    .card { background: rgba(19, 34, 54, .92); border: 1px solid var(--line); border-radius: 10px; padding: 26px 28px; box-shadow: 0 18px 46px rgba(0,0,0,.45); }
+    h1 { margin: 0 0 12px; font: 600 28px Georgia, serif; color: var(--gold-b); }
+    h2 { margin: 24px 0 8px; font: 600 18px Georgia, serif; color: var(--gold); }
+    p, li { color: var(--ink); }
+    .note { padding: 12px 16px; border-left: 3px solid var(--gold-b); background: rgba(242,201,76,.08); border-radius: 4px; margin: 16px 0; }
+    a { color: var(--gold-b); }
+    footer { margin-top: 28px; font-size: 13px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav aria-label="Primary">
+      <a class="brand" href="/">nlciv</a>
+      <a href="/">Interactive Map</a>
+      <a href="/about.html" aria-current="page">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/terms.html">Terms &amp; Data</a>
+      <a href="/llms.txt">llms.txt</a>
+    </nav>
+    <main class="card">
+      <h1>About nlciv</h1>
+      <p><strong>nlciv</strong> is an interactive Civilization-inspired hex strategy atlas of the Netherlands. Every municipality, city yield, choropleth lens, landscape patch, and landmark on the map comes from official Dutch public data—zero invented metrics.</p>
+      <div class="note">
+        <strong>AI Engineering Disclosure:</strong> This project was <strong>generated with Antigravity</strong> (AI-assisted software engineering—not fully hand-coded by a human), directed for the Netherlands by <a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">Gustavo Carrera</a>, and adapted from <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy (MIT License).
+      </div>
+      <h2>What Is Mapped</h2>
+      <ul>
+        <li><strong>1,553 Land Hexes:</strong> Projected in Amersfoort / RD New (EPSG:28992), 6 km corner to corner.</li>
+        <li><strong>Administrative Layers:</strong> All 12 provinces, 342 municipalities, 56 main cities, and 2,447 Kadaster BAG <em>dorpen</em> (towns &amp; villages).</li>
+        <li><strong>24 Data Map Lenses:</strong> Population density, 2022–2026 growth, household income, WOZ home values, homeownership vs. rental share, HBO/WO degrees, tech occupations, mental health, Groningen earthquakes, and PDOK land cover.</li>
+        <li><strong>55 Wonders &amp; Icons:</strong> All 22 Dutch National Parks, 6 Ramsar wetlands, 14 funded research universities, and 13 bespoke landmarks (ASML, Keukenhof, Kinderdijk, Zaanse Schans, Giethoorn, Delta Works, Afsluitdijk, Peace Palace, Circuit Zandvoort, ESA ESTEC, Hunebedden, Kasteel De Haar).</li>
+      </ul>
+      <h2>Open-Data Pipeline</h2>
+      <p>A reproducible Python build pipeline transforms CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO datasets into compact static JSON files rendered directly in HTML5 Canvas 2D with zero frontend framework overhead. Explore the source code on <a href="https://github.com/chipsforest/nlciv" target="_blank" rel="noopener">GitHub</a>.</p>
+    </main>
+    <footer>
+      <span>© 2026 nlciv · MIT License</span>
+      <a href="/">Map</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/terms.html">Terms</a>
+      <a href="mailto:info@nlciv.com">info@nlciv.com</a>
+    </footer>
+  </div>
+</body>
+</html>

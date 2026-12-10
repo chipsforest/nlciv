@@ -1,0 +1,25 @@
+# nlciv — The Netherlands as an Interactive Strategy Map
+
+> Interactive Civilization-style hex strategy atlas of the Netherlands built from 100% public Dutch open data (CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO) across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses, and 55 landmarks. Generated with Antigravity (AI-assisted engineering, not fully hand-coded by a human), directed by Gustavo Carrera.
+
+## Primary Pages
+- [Interactive Map (Homepage)](https://nlciv.com/): Canvas 2D hex strategy map of the Netherlands with EN/NL support
+- [Markdown Overview](https://nlciv.com/index.md): Machine-readable Markdown summary of the map and datasets
+- [About nlciv](https://nlciv.com/about.html): Architecture, open-data pipeline, Antigravity AI disclosure, and credits
+- [Contact](https://nlciv.com/contact.html): Project maintainer contact (`info@nlciv.com`), GitHub repository, and LinkedIn
+- [Terms & Open Data Attribution](https://nlciv.com/terms.html): MIT code license, CBS/PDOK/Kadaster attribution, and zero-tracking notice
+
+## Machine-Readable Endpoints & Datasets
+- [MCP Server Card (SEP-1649)](https://nlciv.com/.well-known/mcp/server-card.json): Open read-only resource metadata and capabilities
+- [National Summary & Yields (`nation.json`)](https://nlciv.com/data/nation.json): National CBS aggregates, industry taxonomy, and yields
+- [Dutch Cities (`cities.json`)](https://nlciv.com/data/cities.json): 56 municipalities with populations, 2022–2026 growth, jobs, and COROP-disaggregated GVA/GDP
+- [Municipalities (`counties.json`)](https://nlciv.com/data/counties.json): All 342 CBS municipalities across 33 demographic, housing, education, and land metrics
+- [Provinces (`states.json`)](https://nlciv.com/data/states.json): All 12 Dutch provinces (`PV20`–`PV31`) with direct CBS GVA and rankings
+- [Map Lenses (`lenses.json`)](https://nlciv.com/data/lenses.json): 24 hex choropleth lenses (density, income, growth, WOZ home value, degrees, earthquakes, land use)
+- [Wonders & Landmarks (`wonders.json`)](https://nlciv.com/data/wonders.json): 22 National Parks, 6 Ramsar wetlands, 14 research universities, and 13 Dutch landmarks
+- [Dorpen / Localities (`villages.json`)](https://nlciv.com/data/villages.json): 2,447 Kadaster BAG residential localities with population and coordinates
+- [Defence Installations (`military.json`)](https://nlciv.com/data/military.json): 16 Dutch Ministry of Defence bases and 5 training ranges
+
+## Source & License
+- GitHub Repository: https://github.com/chipsforest/nlciv (MIT)
+- Upstream Inspiration: https://karpathy.ai/usaciv

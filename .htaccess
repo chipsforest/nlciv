@@ -1,4 +1,13 @@
 DirectoryIndex index.html
 RewriteEngine On
+
+# Serve token-efficient Markdown when AI agents request text/markdown on the homepage
+RewriteCond %{REQUEST_URI} ^/?$
+RewriteCond %{HTTP:Accept} text/markdown [NC]
+RewriteRule ^/?$ web/index.md [L]
+
+RewriteCond %{REQUEST_URI} !^/web/
+RewriteRule ^$ web/index.html [L]
+
 RewriteCond %{REQUEST_URI} !^/web/
 RewriteRule ^(.*)$ web/$1 [L]

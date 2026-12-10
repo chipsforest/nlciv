@@ -1,0 +1,72 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schemas/server-card/sep-1649.json",
+  "version": "1.0",
+  "serverInfo": {
+    "name": "nlciv-open-data",
+    "title": "nlciv — Netherlands Open Data & Strategy Map Resources",
+    "version": "1.0.0",
+    "description": "Read-only Dutch municipal, provincial, demographic, infrastructure, landmark, and geospatial JSON resources powering https://nlciv.com/ (generated with Antigravity AI)."
+  },
+  "endpoint": "https://nlciv.com/data/",
+  "documentationUrl": "https://nlciv.com/llms.txt",
+  "homepageUrl": "https://nlciv.com/",
+  "license": "MIT",
+  "capabilities": {
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "tools": {},
+    "prompts": {}
+  },
+  "resources": [
+    {
+      "uri": "https://nlciv.com/data/nation.json",
+      "name": "National Profile & Yields",
+      "description": "Netherlands national CBS population, industry employment, GDP/GVA, and Civ yield definitions.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/cities.json",
+      "name": "56 Major Dutch Cities",
+      "description": "Municipalities >= 75,000 inhabitants (plus largest per province) with 2022–2026 growth, yields, jobs, and estimated GVA.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/counties.json",
+      "name": "342 Dutch Municipalities",
+      "description": "Full CBS table of all 342 gemeenten across 33 demographic, housing, WOZ value, income, education, and land metrics.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/states.json",
+      "name": "12 Dutch Provinces",
+      "description": "Provincial aggregates and rankings (PV20–PV31).",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/lenses.json",
+      "name": "24 Choropleth Hex Lenses",
+      "description": "Per-hex values for density, growth, income, WOZ value, education, health, earthquakes, and land use across 1,553 hexes.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/wonders.json",
+      "name": "55 Dutch Wonders & Landmarks",
+      "description": "22 National Parks, 6 Ramsar wetlands, 14 research universities, and 13 curated Dutch icons.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/villages.json",
+      "name": "2,447 Dutch Dorpen",
+      "description": "Kadaster BAG residential localities linked to municipalities and provinces.",
+      "mimeType": "application/json"
+    },
+    {
+      "uri": "https://nlciv.com/data/military.json",
+      "name": "Dutch Defence Installations",
+      "description": "16 active Ministry of Defence bases and 5 training ranges.",
+      "mimeType": "application/json"
+    }
+  ]
+}

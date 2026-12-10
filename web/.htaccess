@@ -1,0 +1,22 @@
+<IfModule mod_headers.c>
+  <Files "index.html">
+    Header add Link "<https://nlciv.com/llms.txt>; rel=\"describedby\"; type=\"text/markdown\""
+    Header add Link "<https://nlciv.com/index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header add Link "<https://nlciv.com/.well-known/mcp/server-card.json>; rel=\"service-desc\"; type=\"application/json\""
+    Header append Vary "Accept"
+  </Files>
+
+  <FilesMatch "\.md$">
+    Header set Content-Type "text/markdown; charset=utf-8"
+    Header append Vary "Accept"
+  </FilesMatch>
+
+  <Files "llms.txt">
+    Header set Content-Type "text/plain; charset=utf-8"
+  </Files>
+
+  <Files "server-card.json">
+    Header set Content-Type "application/json; charset=utf-8"
+    Header set Access-Control-Allow-Origin "*"
+  </Files>
+</IfModule>

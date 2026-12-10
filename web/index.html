@@ -11,6 +11,8 @@
   <meta name="theme-color" content="#131e2a">
   <link rel="canonical" href="https://nlciv.com/">
   <link rel="manifest" href="site.webmanifest">
+  <link rel="alternate" type="text/markdown" href="https://nlciv.com/index.md" title="Markdown version of nlciv">
+  <link rel="describedby" href="https://nlciv.com/llms.txt" type="text/plain">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='c'%3E%3Ccircle cx='32' cy='32' r='25'/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Cg clip-path='url(%23c)'%3E%3Crect x='7' y='7' width='50' height='16.7' fill='%23ae1c28'/%3E%3Crect x='7' y='23.7' width='50' height='16.6' fill='%23ffffff'/%3E%3Crect x='7' y='40.3' width='50' height='16.7' fill='%2321468b'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='25' fill='none' stroke='%23120d06' stroke-opacity='.25' stroke-width='1.5'/%3E%3C/svg%3E">
   <!-- Open Graph / LinkedIn / Facebook -->
   <meta property="og:type" content="website">
@@ -36,31 +38,137 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": ["WebApplication", "Dataset"],
-    "name": "nlciv — The Netherlands as a Strategy Map",
-    "alternateName": "nlciv — Nederland als Strategiekart",
-    "description": "Interactive hex-grid 4X strategy atlas of the Netherlands built from public Dutch statistics across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses and 55 landmarks.",
-    "url": "https://nlciv.com/",
-    "image": "https://nlciv.com/og-image.png",
-    "screenshot": "https://nlciv.com/og-image.png",
-    "applicationCategory": "EducationalApplication",
-    "operatingSystem": "Web",
-    "browserRequirements": "Requires JavaScript and HTML5 Canvas",
-    "inLanguage": ["en", "nl"],
-    "isAccessibleForFree": true,
-    "license": "https://opensource.org/licenses/MIT",
-    "codeRepository": "https://github.com/chipsforest/nlciv",
-    "spatialCoverage": {
-      "@type": "Country",
-      "name": "Netherlands"
-    },
-    "author": {
-      "@type": "Person",
-      "name": "Gustavo Carrera",
-      "url": "https://www.linkedin.com/in/gustavo-carrera/"
-    },
-    "isBasedOn": "https://karpathy.ai/usaciv",
-    "keywords": ["Netherlands", "CBS StatLine", "PDOK", "Kadaster", "KNMI", "RVO", "DUO", "Open Data", "Data Visualization", "Hex Map"]
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://nlciv.com/#website",
+        "name": "nlciv",
+        "url": "https://nlciv.com/",
+        "inLanguage": ["en", "nl"],
+        "publisher": { "@id": "https://nlciv.com/#organization" },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://nlciv.com/#village={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://nlciv.com/#organization",
+        "name": "nlciv",
+        "url": "https://nlciv.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://nlciv.com/og-image.png",
+          "width": 1600,
+          "height": 838
+        },
+        "email": "mailto:info@nlciv.com",
+        "description": "Open-data interactive Civilization-style hex strategy atlas of the Netherlands built with Antigravity AI.",
+        "founder": { "@id": "https://nlciv.com/#founder" },
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "technical support",
+          "email": "info@nlciv.com",
+          "url": "https://nlciv.com/contact.html",
+          "availableLanguage": ["English", "Dutch"]
+        },
+        "sameAs": [
+          "https://github.com/chipsforest/nlciv",
+          "https://www.linkedin.com/in/gustavo-carrera/",
+          "https://karpathy.ai/usaciv"
+        ]
+      },
+      {
+        "@type": "Person",
+        "@id": "https://nlciv.com/#founder",
+        "name": "Gustavo Carrera",
+        "url": "https://www.linkedin.com/in/gustavo-carrera/",
+        "sameAs": [
+          "https://www.linkedin.com/in/gustavo-carrera/",
+          "https://github.com/chipsforest"
+        ]
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://nlciv.com/#app",
+        "name": "nlciv — The Netherlands as a Strategy Map",
+        "alternateName": "nlciv — Nederland als Strategiekart",
+        "description": "Interactive hex-grid 4X strategy atlas of the Netherlands built from public Dutch statistics across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses and 55 landmarks. Generated with Antigravity (AI-assisted engineering).",
+        "url": "https://nlciv.com/",
+        "image": "https://nlciv.com/og-image.png",
+        "screenshot": "https://nlciv.com/og-image.png",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "browserRequirements": "Requires JavaScript and HTML5 Canvas",
+        "inLanguage": ["en", "nl"],
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/chipsforest/nlciv",
+        "publisher": { "@id": "https://nlciv.com/#organization" },
+        "creator": { "@id": "https://nlciv.com/#founder" },
+        "isBasedOn": "https://karpathy.ai/usaciv",
+        "keywords": ["Netherlands", "CBS StatLine", "PDOK", "Kadaster", "KNMI", "RVO", "DUO", "Open Data", "Data Visualization", "Hex Map"]
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://nlciv.com/#dataset",
+        "name": "Netherlands Hex Strategy Map Open Datasets",
+        "description": "Harmonized public Dutch demographic, economic, housing, energy, and landmark datasets across 1,553 hexes, 342 municipalities, and 2,447 BAG woonplaatsen.",
+        "url": "https://nlciv.com/llms.txt",
+        "license": "https://opensource.org/licenses/MIT",
+        "creator": { "@id": "https://nlciv.com/#organization" },
+        "spatialCoverage": {
+          "@type": "Country",
+          "name": "Netherlands"
+        },
+        "distribution": [
+          { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://nlciv.com/data/cities.json" },
+          { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://nlciv.com/data/counties.json" },
+          { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://nlciv.com/data/lenses.json" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://nlciv.com/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Where does the data in nlciv come from?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every statistic and map feature is derived from official public Dutch datasets published by CBS StatLine, PDOK, Kadaster (TOP250NL and BAG), KNMI, RVO, and DUO."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Was nlciv coded purely by a human?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. nlciv was generated with Antigravity (AI-assisted engineering, not fully hand-coded by a human), directed by Gustavo Carrera and adapted from Andrej Karpathy's MIT-licensed usaciv."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I search for smaller Dutch villages (dorpen) and switch to Dutch?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Press / or Ctrl+K to search all 56 cities, 2,447 dorpen, 12 provinces, 55 wonders, ports and airports, and use the EN / NL button in the top bar to switch languages anytime."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://nlciv.com/#breadcrumbs",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Map", "item": "https://nlciv.com/" },
+          { "@type": "ListItem", "position": 2, "name": "About", "item": "https://nlciv.com/about.html" },
+          { "@type": "ListItem", "position": 3, "name": "Contact", "item": "https://nlciv.com/contact.html" },
+          { "@type": "ListItem", "position": 4, "name": "Terms", "item": "https://nlciv.com/terms.html" }
+        ]
+      }
+    ]
   }
   </script>
   <link rel="stylesheet" href="css/style.css">
@@ -126,6 +234,16 @@
     <h1>nlciv — The Netherlands as an Interactive Strategy Map</h1>
     <p>An open-data hex strategy atlas of the Netherlands built from CBS StatLine, PDOK, Kadaster (TOP250NL &amp; BAG), KNMI, RVO and DUO statistics across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities and 2,447 dorpen.</p>
     <p>Explore 24 data map lenses including population density, household income, 4-year population growth, WOZ home values, homeownership vs. rental share, HBO/WO degrees, tech occupations, earthquakes, and land use. Inspect major cities such as Amsterdam, Rotterdam, Den Haag, Utrecht, Eindhoven, Groningen, Tilburg, Almere, Breda, Nijmegen, Haarlem, and Zaanstad alongside 55 wonders &amp; landmarks including ASML, Keukenhof, Kinderdijk, Zaanse Schans, Giethoorn, Delta Works (Maeslantkering &amp; Oosterscheldekering), Afsluitdijk, Peace Palace, Circuit Zandvoort, ESA ESTEC, Hunebedden, and Kasteel De Haar.</p>
+    <p>Generated with Antigravity (AI-assisted engineering, not fully hand-coded by a human), directed by Gustavo Carrera and adapted from usaciv.</p>
+    <nav aria-label="Site information and agent endpoints">
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/terms.html">Terms &amp; Data Attribution</a>
+      <a href="mailto:info@nlciv.com">info@nlciv.com</a>
+      <a href="/llms.txt">llms.txt</a>
+      <a href="/index.md">Markdown View</a>
+      <a href="/.well-known/mcp/server-card.json">MCP Server Card</a>
+    </nav>
   </main>
   <noscript>
     <p>nlciv is an interactive hex strategy map of the Netherlands built from CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO open data. Please enable JavaScript to explore the interactive map at <a href="https://nlciv.com/">nlciv.com</a>.</p>
