@@ -3,7 +3,7 @@ title: "nlciv — The Netherlands as an Interactive Strategy Map"
 url: "https://nlciv.com/"
 canonical: "https://nlciv.com/"
 license: "MIT"
-author: "Gustavo Carrera (generated with Antigravity AI)"
+author: "chipsforest (generated with Antigravity AI)"
 contact: "mailto:info@nlciv.com"
 languages: ["en", "nl"]
 ---
@@ -12,7 +12,7 @@ languages: ["en", "nl"]
 
 **nlciv** is an interactive 4X strategy-style hex atlas of the real Netherlands powered entirely by official Dutch open datasets across **1,553 land hexes**, **12 provinces**, **342 municipalities**, **56 main cities**, **2,447 *dorpen* (towns & villages)**, **24 data map lenses**, and **55 wonders & landmarks**.
 
-> **Transparency note:** This project was generated with **Antigravity** (AI-assisted software engineering — not fully hand-coded by a human), directed by [Gustavo Carrera](https://www.linkedin.com/in/gustavo-carrera/), and adapted from Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv) (MIT License).
+> **Transparency note:** This project was generated with **Antigravity** (AI-assisted software engineering — not fully hand-coded by a human), published at [`github.com/chipsforest/nlciv`](https://github.com/chipsforest/nlciv), and adapted from Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv) (MIT License).
 
 ---
 

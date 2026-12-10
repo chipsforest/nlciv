@@ -40,7 +40,7 @@ export function initPedia(data) {
       or to download a picture.</p>
       <h4>Credits &amp; Creation</h4>
       <p>This project was generated with <b>Antigravity</b> (AI-assisted engineering — not fully hand-coded by a human),
-      directed by <b>Gustavo Carrera</b> (<a href="https://www.linkedin.com/in/gustavo-carrera/" target="_blank" rel="noopener">LinkedIn</a>),
+      published on <a href="https://github.com/chipsforest/nlciv" target="_blank" rel="noopener">GitHub</a>,
       and adapted from <a href="https://karpathy.ai/usaciv" target="_blank" rel="noopener">usaciv</a> by Andrej Karpathy (MIT licence).</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}

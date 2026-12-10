@@ -1,12 +1,12 @@
 # nlciv — The Netherlands as an Interactive Strategy Map
 
-> Interactive Civilization-style hex strategy atlas of the Netherlands built from 100% public Dutch open data (CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO) across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses, and 55 landmarks. Generated with Antigravity (AI-assisted engineering, not fully hand-coded by a human), directed by Gustavo Carrera.
+> Interactive Civilization-style hex strategy atlas of the Netherlands built from 100% public Dutch open data (CBS StatLine, PDOK, Kadaster, KNMI, RVO, and DUO) across 1,553 land hexes, 12 provinces, 342 municipalities, 56 cities, 2,447 dorpen, 24 map lenses, and 55 landmarks. Generated with Antigravity (AI-assisted engineering, not fully hand-coded by a human).
 
 ## Primary Pages
 - [Interactive Map (Homepage)](https://nlciv.com/): Canvas 2D hex strategy map of the Netherlands with EN/NL support
 - [Markdown Overview](https://nlciv.com/index.md): Machine-readable Markdown summary of the map and datasets
 - [About nlciv](https://nlciv.com/about.html): Architecture, open-data pipeline, Antigravity AI disclosure, and credits
-- [Contact](https://nlciv.com/contact.html): Project maintainer contact (`info@nlciv.com`), GitHub repository, and LinkedIn
+- [Contact](https://nlciv.com/contact.html): Project contact (`info@nlciv.com`) and GitHub repository (`github.com/chipsforest/nlciv`)
 - [Terms & Open Data Attribution](https://nlciv.com/terms.html): MIT code license, CBS/PDOK/Kadaster attribution, and zero-tracking notice
 
 ## Machine-Readable Endpoints & Datasets
